@@ -45,7 +45,7 @@ final class MeController
         $id = (string) $user['id'];
         $rows = $this->supabase->select(
             'profiles',
-            'select=*,plant:plants(id,code,name)&id=eq.' . rawurlencode($id) . '&limit=1'
+            'select=*,site:sites(id,code,name)&id=eq.' . rawurlencode($id) . '&limit=1'
         );
 
         if ($rows === []) {

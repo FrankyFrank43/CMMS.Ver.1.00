@@ -31,3 +31,6 @@ supabase/.branches/
 # php runtime
 backend/storage/
 .phpunit.result.cache
+
+# local dev
+.dev-pids.txt

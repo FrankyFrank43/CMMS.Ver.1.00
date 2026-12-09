@@ -116,7 +116,7 @@ export const MODULES: ModuleDef[] = [
     description: 'The equipment register — identity, hierarchy, health and history.',
     planned: [
       { title: 'Asset registry', desc: 'Tag, category, criticality, location and warranty details.' },
-      { title: 'Asset hierarchy', desc: 'Plant → line → machine → component relationships.' },
+      { title: 'Asset hierarchy', desc: 'Site → area → line → machine → component relationships.' },
       { title: 'QR / barcode labels', desc: 'Scan-to-open asset, history or request form.' },
       { title: 'Health & downtime', desc: 'MTBF, MTTR, availability and cost of ownership per asset.' },
     ],

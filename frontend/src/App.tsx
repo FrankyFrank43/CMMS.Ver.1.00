@@ -5,6 +5,7 @@ import { LoginPage } from '@/features/auth/LoginPage'
 import { useAuth } from '@/features/auth/auth-context'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { ModulePlaceholder } from '@/features/placeholder/ModulePlaceholder'
+import { SettingsPage } from '@/features/settings/SettingsPage'
 import { MODULES } from '@/lib/nav'
 import { EmptyState } from '@/components/ui'
 
@@ -12,7 +13,7 @@ function BootScreen() {
   return (
     <div className="grid min-h-screen place-items-center bg-bg">
       <div className="flex flex-col items-center gap-3">
-        <span className="brand-gradient grid size-12 animate-pulse place-items-center rounded-2xl text-white shadow-lg shadow-indigo-500/30">
+        <span className="brand-gradient grid size-12 animate-pulse place-items-center rounded-2xl text-white shadow-lg shadow-[var(--brand-glow)]">
           <ShieldCheck className="size-6" />
         </span>
         <div>
@@ -48,7 +49,7 @@ function NotFound() {
 }
 
 export default function App() {
-  const modules = MODULES.filter((module) => module.id !== 'dashboard')
+  const modules = MODULES.filter((module) => module.id !== 'dashboard' && module.id !== 'settings')
 
   return (
     <Routes>
@@ -61,6 +62,7 @@ export default function App() {
         }
       >
         <Route index element={<DashboardPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
         {modules.map((module) => (
           <Route key={module.id} path={module.path} element={<ModulePlaceholder module={module} />} />
         ))}

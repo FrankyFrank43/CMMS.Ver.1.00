@@ -4,6 +4,10 @@ import { Keyboard, X } from 'lucide-react'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
 import { CommandPalette } from './CommandPalette'
+import { useSites } from '@/features/settings/sites-context'
+import { cn } from '@/lib/utils'
+
+const SIDEBAR_KEY = 'cmms-sidebar-collapsed'
 
 const SHORTCUTS = [
   { keys: 'Ctrl + K', action: 'Open module search' },
@@ -12,11 +16,29 @@ const SHORTCUTS = [
   { keys: 'Enter', action: 'Open the highlighted module' },
 ]
 
+function readCollapsed() {
+  try {
+    return localStorage.getItem(SIDEBAR_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
 export function AppShell() {
   const [navOpen, setNavOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
+  const [collapsed, setCollapsed] = useState(readCollapsed)
+  const { activeSite } = useSites()
   const location = useLocation()
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SIDEBAR_KEY, collapsed ? '1' : '0')
+    } catch {
+      // ignore
+    }
+  }, [collapsed])
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -40,13 +62,25 @@ export function AppShell() {
 
   return (
     <div className="min-h-screen bg-bg">
-      <Sidebar open={navOpen} onClose={() => setNavOpen(false)} onOpenHelp={() => setHelpOpen(true)} />
+      <Sidebar
+        open={navOpen}
+        collapsed={collapsed}
+        onClose={() => setNavOpen(false)}
+        onOpenHelp={() => setHelpOpen(true)}
+      />
 
-      <div className="flex min-h-screen flex-col lg:pl-[268px]">
+      <div
+        className={cn(
+          'flex min-h-screen flex-col transition-[padding] duration-300',
+          collapsed ? 'lg:pl-[76px]' : 'lg:pl-[268px]',
+        )}
+      >
         <Topbar
           onOpenNav={() => setNavOpen(true)}
           onOpenPalette={() => setPaletteOpen(true)}
           onOpenHelp={() => setHelpOpen(true)}
+          collapsed={collapsed}
+          onToggleSidebar={() => setCollapsed((current) => !current)}
         />
 
         <main className="mx-auto w-full max-w-[1440px] flex-1 px-3 py-4 sm:px-5 sm:py-5">
@@ -58,7 +92,7 @@ export function AppShell() {
         <footer className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center gap-2 px-4 pb-5 text-[10.5px] text-faint sm:px-5">
           <span>Kossan CMMS · v0.1.0</span>
           <span className="hidden sm:inline">·</span>
-          <span>Plant 1 — Klang</span>
+          <span>{activeSite.name}</span>
           <span className="ml-auto">Internal use only · © {new Date().getFullYear()} Kossan Rubber Industries</span>
         </footer>
       </div>
@@ -102,8 +136,8 @@ export function AppShell() {
               ))}
             </ul>
             <p className="mt-4 text-[10.5px] leading-relaxed text-faint">
-              Module content for calendar, PM, requests, assets and the rest will be built next. The
-              dashboard is the visual baseline.
+              Use the panel icon in the top bar to collapse the sidebar to icons. Module content for
+              calendar, PM, requests, assets and the rest will be built next.
             </p>
           </div>
         </div>

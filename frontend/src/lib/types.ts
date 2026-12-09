@@ -7,7 +7,7 @@ export type AppRole =
   | 'requester'
   | 'viewer'
 
-export interface Plant {
+export interface Site {
   id: string
   code: string
   name: string
@@ -20,8 +20,8 @@ export interface Profile {
   avatar_url: string | null
   phone: string | null
   role: AppRole
-  plant_id: string | null
-  plant?: Plant | null
+  site_id: string | null
+  site?: Site | null
   is_active: boolean
 }
 

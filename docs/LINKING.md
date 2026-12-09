@@ -35,7 +35,7 @@ If the CLI asks for the database password, it is the one chosen when the project
 supabase migration list
 ```
 
-Then in the dashboard **Table Editor** you should see `profiles`, `plants` and `locations`, and Plant 1 — Klang with six seeded areas.
+Then in the dashboard **Table Editor** you should see `profiles`, `sites` and `locations`, and Site 1 — Klang with six seeded areas.
 
 ### First user
 

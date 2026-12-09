@@ -1,6 +1,6 @@
 -- =========================================================
 -- Kossan CMMS — foundation schema
--- profiles / plants / locations, roles, RLS, storage
+-- profiles / sites / locations, roles, RLS, storage
 -- =========================================================
 
 create extension if not exists pgcrypto;
@@ -27,8 +27,8 @@ begin
 end;
 $$;
 
--- ---------- plants ----------
-create table if not exists public.plants (
+-- ---------- sites ----------
+create table if not exists public.sites (
   id          uuid primary key default gen_random_uuid(),
   code        text not null unique,
   name        text not null,
@@ -39,26 +39,26 @@ create table if not exists public.plants (
   updated_at  timestamptz not null default now()
 );
 
-drop trigger if exists trg_plants_updated on public.plants;
-create trigger trg_plants_updated
-  before update on public.plants
+drop trigger if exists trg_sites_updated on public.sites;
+create trigger trg_sites_updated
+  before update on public.sites
   for each row execute function public.set_updated_at();
 
 -- ---------- locations / areas ----------
 create table if not exists public.locations (
   id          uuid primary key default gen_random_uuid(),
-  plant_id    uuid not null references public.plants(id) on delete cascade,
+  site_id     uuid not null references public.sites(id) on delete cascade,
   parent_id   uuid references public.locations(id) on delete cascade,
   code        text not null,
   name        text not null,
-  kind        text not null default 'area',   -- plant | building | area | room
+  kind        text not null default 'area',   -- site | building | area | room
   is_active   boolean not null default true,
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now(),
-  unique (plant_id, code)
+  unique (site_id, code)
 );
 
-create index if not exists idx_locations_plant on public.locations(plant_id);
+create index if not exists idx_locations_site on public.locations(site_id);
 create index if not exists idx_locations_parent on public.locations(parent_id);
 
 drop trigger if exists trg_locations_updated on public.locations;
@@ -74,13 +74,13 @@ create table if not exists public.profiles (
   avatar_url  text,
   phone       text,
   role        public.app_role not null default 'technician',
-  plant_id    uuid references public.plants(id) on delete set null,
+  site_id     uuid references public.sites(id) on delete set null,
   is_active   boolean not null default true,
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now()
 );
 
-create index if not exists idx_profiles_plant on public.profiles(plant_id);
+create index if not exists idx_profiles_site on public.profiles(site_id);
 
 drop trigger if exists trg_profiles_updated on public.profiles;
 create trigger trg_profiles_updated
@@ -149,8 +149,8 @@ begin
   if new.role is distinct from old.role and not public.is_admin() then
     raise exception 'Only administrators can change a profile role';
   end if;
-  if new.plant_id is distinct from old.plant_id and not public.is_admin() then
-    raise exception 'Only administrators can move a profile between plants';
+  if new.site_id is distinct from old.site_id and not public.is_admin() then
+    raise exception 'Only administrators can move a profile between sites';
   end if;
   if new.is_active is distinct from old.is_active and not public.is_admin() then
     raise exception 'Only administrators can activate or deactivate a profile';
@@ -165,16 +165,16 @@ create trigger trg_guard_profile_privileges
   for each row execute function public.guard_profile_privileges();
 
 -- ---------- RLS ----------
-alter table public.plants    enable row level security;
+alter table public.sites     enable row level security;
 alter table public.locations enable row level security;
 alter table public.profiles  enable row level security;
 
-drop policy if exists plants_read on public.plants;
-create policy plants_read on public.plants
+drop policy if exists sites_read on public.sites;
+create policy sites_read on public.sites
   for select to authenticated using (true);
 
-drop policy if exists plants_admin_write on public.plants;
-create policy plants_admin_write on public.plants
+drop policy if exists sites_admin_write on public.sites;
+create policy sites_admin_write on public.sites
   for all to authenticated
   using (public.is_admin())
   with check (public.is_admin());
@@ -211,8 +211,8 @@ create policy profiles_admin_update on public.profiles
 
 -- ---------- grants ----------
 grant usage on schema public to authenticated;
-grant select on public.plants, public.locations to authenticated;
-grant insert, update, delete on public.plants, public.locations to authenticated;
+grant select on public.sites, public.locations to authenticated;
+grant insert, update, delete on public.sites, public.locations to authenticated;
 grant select on public.profiles to authenticated;
 grant update on public.profiles to authenticated;
 
@@ -240,19 +240,19 @@ create policy "asset photos write" on storage.objects
     and public.current_app_role() in ('admin', 'manager', 'planner', 'supervisor', 'technician')
   );
 
--- ---------- seed: Plant 1 ----------
-insert into public.plants (id, code, name, address)
+-- ---------- seed: Site 1 ----------
+insert into public.sites (id, code, name, address)
 values (
   '11111111-1111-4111-8111-111111111111',
-  'PLT1',
-  'Plant 1 — Klang',
+  'SITE1',
+  'Site 1 — Klang',
   'Klang, Selangor, Malaysia'
 )
 on conflict (code) do nothing;
 
-insert into public.locations (plant_id, code, name, kind)
+insert into public.locations (site_id, code, name, kind)
 select p.id, v.code, v.name, v.kind
-from public.plants p
+from public.sites p
 cross join (values
   ('LATEX',   'Latex preparation', 'area'),
   ('DIPPING', 'Dipping lines',     'area'),
@@ -261,5 +261,5 @@ cross join (values
   ('STORE',   'Spare part store',  'area'),
   ('QC',      'Quality lab',       'area')
 ) as v(code, name, kind)
-where p.code = 'PLT1'
-on conflict (plant_id, code) do nothing;
+where p.code = 'SITE1'
+on conflict (site_id, code) do nothing;

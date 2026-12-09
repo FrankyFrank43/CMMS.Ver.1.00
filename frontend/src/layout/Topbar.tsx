@@ -7,6 +7,8 @@ import {
   LogOut,
   Menu,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   Search,
   Settings,
   Sun,
@@ -22,10 +24,14 @@ export function Topbar({
   onOpenNav,
   onOpenPalette,
   onOpenHelp,
+  collapsed,
+  onToggleSidebar,
 }: {
   onOpenNav: () => void
   onOpenPalette: () => void
   onOpenHelp: () => void
+  collapsed: boolean
+  onToggleSidebar: () => void
 }) {
   const { profile, demo, signOut } = useAuth()
   const { theme, toggle } = useTheme()
@@ -43,6 +49,16 @@ export function Topbar({
         aria-label="Open navigation"
       >
         <Menu className="size-[18px]" />
+      </button>
+
+      <button
+        type="button"
+        onClick={onToggleSidebar}
+        className="icon-btn hidden lg:grid"
+        aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+      >
+        {collapsed ? <PanelLeftOpen className="size-[17px]" /> : <PanelLeftClose className="size-[17px]" />}
       </button>
 
       <div className="hidden min-w-0 items-center gap-2 text-[11.5px] sm:flex">

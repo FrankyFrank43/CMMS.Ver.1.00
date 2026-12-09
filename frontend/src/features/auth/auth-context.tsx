@@ -20,8 +20,8 @@ const DEMO_PROFILE: Profile = {
     'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=96&h=96&q=80',
   phone: '+60 12-345 6789',
   role: 'manager',
-  plant_id: '11111111-1111-4111-8111-111111111111',
-  plant: { id: '11111111-1111-4111-8111-111111111111', code: 'PLT1', name: 'Plant 1 — Klang' },
+  site_id: '11111111-1111-4111-8111-111111111111',
+  site: { id: '11111111-1111-4111-8111-111111111111', code: 'SITE1', name: 'Site 1 — Klang' },
   is_active: true,
 }
 
@@ -61,7 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data, error: profileError } = await supabase
       .from('profiles')
       .select(
-        'id, email, full_name, avatar_url, phone, role, plant_id, is_active, plant:plants(id, code, name)',
+        'id, email, full_name, avatar_url, phone, role, site_id, is_active, site:sites(id, code, name)',
       )
       .eq('id', userId)
       .single()

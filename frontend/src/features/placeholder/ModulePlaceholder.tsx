@@ -48,17 +48,17 @@ export function ModulePlaceholder({ module }: { module: ModuleDef }) {
         }
       />
 
-      <div className="grid gap-3 lg:grid-cols-12">
+      <div className="grid items-start gap-3 lg:grid-cols-12">
         <Card className="lg:col-span-7">
-          <div className="relative isolate flex min-h-[190px] items-end overflow-hidden bg-[#0b1224] p-5 text-white">
+          <div className="hero min-h-[190px] items-end p-5">
             <img
               src={`https://images.unsplash.com/${photo}?auto=format&fit=crop&w=1000&q=80`}
               alt=""
-              className="absolute inset-0 -z-20 h-full w-full object-cover opacity-40"
+              className="hero-img"
             />
-            <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#0b1224] via-[#0b1224]/80 to-[#0b1224]/30" />
+            <div className="hero-grad" />
             <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[9.5px] font-bold uppercase tracking-[0.12em] text-indigo-100">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[9.5px] font-bold uppercase tracking-[0.12em] text-[var(--brand-on-dark)]">
                 <CircleDashed className="size-3" /> Requirement gathering
               </span>
               <h2 className="mt-2.5 max-w-md text-[20px] font-bold leading-tight tracking-[-0.03em]">
@@ -69,7 +69,7 @@ export function ModulePlaceholder({ module }: { module: ModuleDef }) {
                 at the plant today.
               </p>
               <div className="mt-3 flex flex-wrap gap-1.5">
-                <Pill tone="brand" className="!bg-white/10 !text-indigo-100">Supabase ready</Pill>
+                <Pill tone="brand" className="!bg-white/10 !text-[var(--brand-on-dark)]">Supabase ready</Pill>
                 <Pill tone="success" className="!bg-white/10 !text-emerald-200">RLS enforced</Pill>
                 <Pill tone="neutral" className="!bg-white/10 !text-slate-300">PHP API planned</Pill>
               </div>
@@ -99,7 +99,7 @@ export function ModulePlaceholder({ module }: { module: ModuleDef }) {
           <Card>
             <CardBody>
               <h3 className="flex items-center gap-2 text-[12px] font-bold text-ink">
-                <Sparkles className="size-4 text-violet-500" /> What happens next
+                <Sparkles className="size-4 text-brand" /> What happens next
               </h3>
               <ol className="mt-3 space-y-3">
                 {[
@@ -130,8 +130,8 @@ export function ModulePlaceholder({ module }: { module: ModuleDef }) {
                 <span className="truncate font-semibold text-ink">{profile?.full_name}</span>
               </div>
               <div className="flex items-center justify-between gap-2 rounded-lg bg-surface-2 px-2.5 py-2">
-                <span className="text-muted">Plant</span>
-                <span className="font-semibold text-ink">{profile?.plant?.name ?? 'Plant 1 — Klang'}</span>
+                <span className="text-muted">Site</span>
+                <span className="font-semibold text-ink">{profile?.site?.name ?? 'Site 1 — Klang'}</span>
               </div>
               <div className="flex items-center justify-between gap-2 rounded-lg bg-surface-2 px-2.5 py-2">
                 <span className="text-muted">Module state</span>

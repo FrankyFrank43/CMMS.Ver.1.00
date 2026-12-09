@@ -185,23 +185,23 @@ export function DashboardPage() {
       </div>
 
       {/* Hero */}
-      <section className="relative isolate flex min-h-[168px] overflow-hidden rounded-[18px] border border-line bg-[#0b1224] text-white shadow-sm">
+      <section className="hero">
         <img
           src={HERO_IMAGE}
           alt="Maintenance team on the plant floor"
-          className="absolute inset-0 -z-20 h-full w-full object-cover opacity-45 [mask-image:linear-gradient(90deg,transparent_0%,#000_38%)]"
+          className="hero-img"
         />
-        <div className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,#0b1224_6%,rgba(11,18,36,0.92)_42%,rgba(11,18,36,0.3)_78%,rgba(11,18,36,0.1)_100%)]" />
+        <div className="hero-grad" />
         <div className="flex w-full flex-col justify-between gap-4 p-5 md:flex-row md:items-center">
           <div className="max-w-lg">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[9.5px] font-bold uppercase tracking-[0.12em] text-indigo-100">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[9.5px] font-bold uppercase tracking-[0.12em] text-[var(--brand-on-dark)]">
               <span className="size-1.5 rounded-full bg-emerald-400 live-dot" />
               Shift A · 07:00 – 19:00
             </span>
             <h2 className="mt-2.5 text-[21px] font-bold leading-tight tracking-[-0.03em]">
               Five of six lines running. Two jobs need a decision.
             </h2>
-            <p className="mt-1.5 max-w-md text-[11.5px] leading-relaxed text-slate-300">
+            <p className="mt-1.5 max-w-md text-[11.5px] leading-relaxed text-[#d8c9cd]">
               Line 3 is back after a conveyor repair. The agitator seal on AG-11 is waiting on a part that
               arrives this afternoon.
             </p>
@@ -209,7 +209,7 @@ export function DashboardPage() {
               <button
                 type="button"
                 onClick={() => navigate('/work-order')}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-white px-3 text-[11.5px] font-bold text-[#0b1224] transition-colors hover:bg-indigo-50"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-white px-3 text-[11.5px] font-bold text-[#1c1418] transition-colors hover:bg-brand-soft hover:text-brand"
               >
                 Open work orders <ArrowRight className="size-3.5" />
               </button>
@@ -230,9 +230,9 @@ export function DashboardPage() {
               { label: 'PM compliance', value: `${stats.compliance}%`, hint: 'Target 95%' },
             ].map((stat) => (
               <div key={stat.label} className="rounded-xl border border-white/10 bg-white/[0.07] px-2.5 py-2 backdrop-blur-sm">
-                <p className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">{stat.label}</p>
+                <p className="text-[9px] font-semibold uppercase tracking-wide text-[#c3b3b8]">{stat.label}</p>
                 <p className="mt-0.5 text-[17px] font-bold tracking-[-0.02em]">{stat.value}</p>
-                <p className="mt-0.5 text-[9px] leading-tight text-slate-400">{stat.hint}</p>
+                <p className="mt-0.5 text-[9px] leading-tight text-[#c3b3b8]">{stat.hint}</p>
               </div>
             ))}
           </div>
@@ -299,8 +299,8 @@ export function DashboardPage() {
                 <AreaChart data={TREND} margin={{ top: 12, right: 8, left: -22, bottom: 0 }}>
                   <defs>
                     <linearGradient id="opened" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#6366f1" stopOpacity={0.35} />
-                      <stop offset="100%" stopColor="#6366f1" stopOpacity={0.02} />
+                      <stop offset="0%" stopColor="var(--brand)" stopOpacity={0.32} />
+                      <stop offset="100%" stopColor="var(--brand)" stopOpacity={0.02} />
                     </linearGradient>
                     <linearGradient id="closed" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor="#10b981" stopOpacity={0.28} />
@@ -311,13 +311,13 @@ export function DashboardPage() {
                   <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fontSize: 10, fill: 'var(--faint)' }} dy={6} />
                   <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 10, fill: 'var(--faint)' }} width={46} />
                   <Tooltip content={<ChartTooltip />} />
-                  <Area type="monotone" dataKey="opened" name="Opened" stroke="#6366f1" strokeWidth={2.2} fill="url(#opened)" dot={false} activeDot={{ r: 4 }} />
+                  <Area type="monotone" dataKey="opened" name="Opened" stroke="var(--brand)" strokeWidth={2.2} fill="url(#opened)" dot={false} activeDot={{ r: 4 }} />
                   <Area type="monotone" dataKey="closed" name="Closed" stroke="#10b981" strokeWidth={2.2} fill="url(#closed)" dot={false} activeDot={{ r: 4 }} />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
             <div className="mt-1 flex items-center gap-4 border-t border-line pt-3 text-[10.5px] text-muted">
-              <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-[#6366f1]" /> Opened</span>
+              <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-brand-solid" /> Opened</span>
               <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-[#10b981]" /> Closed</span>
               <span className="ml-auto hidden sm:inline">Backlog reduced by 6 this month</span>
             </div>
@@ -546,7 +546,7 @@ export function DashboardPage() {
                   <Tooltip content={<ChartTooltip />} cursor={{ fill: 'var(--surface-2)' }} />
                   <Bar dataKey="value" name="Compliance" radius={[6, 6, 0, 0]} barSize={26}>
                     {COMPLIANCE.map((entry) => (
-                      <Cell key={entry.month} fill={entry.value >= 95 ? '#10b981' : entry.value >= 93 ? '#6366f1' : '#a5b4fc'} />
+                      <Cell key={entry.month} fill={entry.value >= 95 ? '#10b981' : entry.value >= 93 ? 'var(--brand)' : 'var(--brand-on-dark)'} />
                     ))}
                   </Bar>
                 </BarChart>
@@ -583,7 +583,7 @@ export function DashboardPage() {
                     </div>
                     <div className="mt-1.5 h-[5px] overflow-hidden rounded-full bg-surface-3">
                       <span
-                        className={`block h-full rounded-full ${pct >= 90 ? 'bg-gradient-to-r from-rose-500 to-rose-400' : pct >= 70 ? 'bg-gradient-to-r from-amber-500 to-amber-400' : 'bg-gradient-to-r from-indigo-500 to-violet-500'}`}
+                        className={`block h-full rounded-full ${pct >= 90 ? 'bg-gradient-to-r from-rose-500 to-rose-400' : pct >= 70 ? 'bg-gradient-to-r from-amber-500 to-amber-400' : 'bg-gradient-to-r from-emerald-500 to-emerald-400'}`}
                         style={{ width: `${Math.min(pct, 100)}%` }}
                       />
                     </div>

@@ -6,6 +6,8 @@ import { Toaster } from 'sonner'
 import App from './App'
 import { ThemeProvider } from './lib/theme'
 import { AuthProvider } from './features/auth/auth-context'
+import { BrandingProvider } from './features/settings/branding-context'
+import { SitesProvider } from './features/settings/sites-context'
 import './styles/index.css'
 
 const queryClient = new QueryClient({
@@ -22,23 +24,27 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        <AuthProvider>
-          <BrowserRouter>
-            <App />
-            <Toaster
-              position="bottom-right"
-              toastOptions={{
-                style: {
-                  background: 'var(--surface)',
-                  color: 'var(--ink)',
-                  border: '1px solid var(--line)',
-                  borderRadius: '12px',
-                  fontSize: '12.5px',
-                },
-              }}
-            />
-          </BrowserRouter>
-        </AuthProvider>
+        <BrandingProvider>
+          <SitesProvider>
+            <AuthProvider>
+              <BrowserRouter>
+                <App />
+                <Toaster
+                  position="bottom-right"
+                  toastOptions={{
+                    style: {
+                      background: 'var(--surface)',
+                      color: 'var(--ink)',
+                      border: '1px solid var(--line)',
+                      borderRadius: '12px',
+                      fontSize: '12.5px',
+                    },
+                  }}
+                />
+              </BrowserRouter>
+            </AuthProvider>
+          </SitesProvider>
+        </BrandingProvider>
       </ThemeProvider>
     </QueryClientProvider>
   </StrictMode>,

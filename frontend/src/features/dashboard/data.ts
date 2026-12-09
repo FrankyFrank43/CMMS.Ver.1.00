@@ -79,7 +79,7 @@ export const COMPLIANCE = [
 ]
 
 export const WO_STATUS: { label: string; value: number; color: string }[] = [
-  { label: 'Open', value: 46, color: '#6366f1' },
+  { label: 'Open', value: 46, color: 'var(--brand)' },
   { label: 'In progress', value: 38, color: '#0ea5e9' },
   { label: 'Awaiting parts', value: 18, color: '#f59e0b' },
   { label: 'On hold', value: 12, color: '#fb7185' },

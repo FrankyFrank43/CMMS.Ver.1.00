@@ -1,13 +1,16 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { Eye, EyeOff, Loader2, Lock, Mail, ShieldCheck, Sparkles } from 'lucide-react'
+import { Eye, EyeOff, Loader2, Lock, Mail, Sparkles } from 'lucide-react'
 import { useAuth } from './auth-context'
+import { useSites } from '@/features/settings/sites-context'
+import { BrandMark } from '@/components/brand-logo'
 
 const HERO =
   'https://images.unsplash.com/photo-1581092160562-40aa08e78837?auto=format&fit=crop&w=1200&q=80'
 
 export function LoginPage() {
   const { status, configured, error, signIn, enterDemo, clearError } = useAuth()
+  const { activeSite } = useSites()
   const navigate = useNavigate()
   const location = useLocation()
   const [email, setEmail] = useState('')
@@ -41,23 +44,21 @@ export function LoginPage() {
   return (
     <div className="grid min-h-screen bg-bg lg:grid-cols-[1.05fr_1fr]">
       {/* Brand panel */}
-      <div className="relative isolate hidden overflow-hidden bg-[#0b1224] lg:flex lg:flex-col lg:justify-between lg:p-10">
+      <div className="relative isolate hidden overflow-hidden bg-[#160a0d] lg:flex lg:flex-col lg:justify-between lg:p-10">
         <img src={HERO} alt="" className="absolute inset-0 -z-20 h-full w-full object-cover opacity-45" />
-        <div className="absolute inset-0 -z-10 bg-gradient-to-br from-[#0b1224] via-[#0b1224]/85 to-[#1e1b4b]/60" />
+        <div className="absolute inset-0 -z-10 bg-gradient-to-br from-[#160a0d] via-[#160a0d]/85 to-[#3b0a12]/60" />
 
         <div className="flex items-center gap-3 text-white">
-          <span className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 shadow-lg shadow-indigo-950/50">
-            <ShieldCheck className="size-5" />
-          </span>
+          <BrandMark size="md" />
           <div>
             <p className="text-[15px] font-bold tracking-[-0.02em]">Kossan CMMS</p>
-            <p className="text-[10.5px] text-indigo-200/80">Maintenance, under control.</p>
+            <p className="text-[10.5px] text-[var(--brand-on-dark)]">Maintenance, under control.</p>
           </div>
         </div>
 
         <div className="max-w-md text-white">
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-indigo-300">
-            Plant 1 · Klang
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--brand-on-dark)]">
+            {activeSite.name}
           </p>
           <h1 className="mt-3 text-[34px] font-bold leading-[1.1] tracking-[-0.035em]">
             Every asset, every job, every shift — in one place.
@@ -70,7 +71,7 @@ export function LoginPage() {
             {['Live plant health and maintenance KPIs', 'Work orders, PM plans and spare parts', 'Permits, projects and vendor performance'].map(
               (item) => (
                 <li key={item} className="flex items-center gap-2.5">
-                  <span className="grid size-5 shrink-0 place-items-center rounded-full bg-white/10 text-indigo-200">
+                  <span className="grid size-5 shrink-0 place-items-center rounded-full bg-white/10 text-[var(--brand-on-dark)]">
                     <Sparkles className="size-3" />
                   </span>
                   {item}
@@ -80,7 +81,7 @@ export function LoginPage() {
           </ul>
         </div>
 
-        <p className="text-[10.5px] text-slate-400">
+        <p className="text-[10.5px] text-[#b7a6aa]">
           © {new Date().getFullYear()} Kossan Rubber Industries Bhd · Internal use only
         </p>
       </div>
@@ -89,9 +90,7 @@ export function LoginPage() {
       <div className="flex items-center justify-center px-5 py-10 sm:px-10">
         <div className="w-full max-w-[390px] animate-rise">
           <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <span className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white">
-              <ShieldCheck className="size-5" />
-            </span>
+            <BrandMark size="md" />
             <div>
               <p className="text-[15px] font-bold tracking-[-0.02em] text-ink">Kossan CMMS</p>
               <p className="text-[10.5px] text-muted">Maintenance, under control.</p>
