@@ -23,10 +23,10 @@ Computerised maintenance management for Kossan plant operations.
 | Dashboard | Built — KPIs, work order volume, status donut, priority jobs, alerts, upcoming PM, asset health, compliance, crew load |
 | Other 13 modules | Requirement-gathering placeholder pages with planned capabilities |
 | App shell | Sidebar, topbar, command palette (`Ctrl K`), theme switch, account menu, help dialog |
-| Auth | Supabase email/password + profile/role loading; demo mode when Supabase is not linked |
-| Database | Migration `supabase/migrations/20261209090000_init.sql`: roles, profiles, plants, locations, RLS, storage bucket, seed data |
+| Auth | Supabase email/password + profile/role loading; demo mode while Supabase is not linked |
+| Database | Migration ready in `supabase/migrations/20261209090000_init.sql` — applying it is on hold |
 | PHP API | `/api/health` and `/api/me` (verifies a Supabase access token, service-role profile read) |
-| GitHub / CI | Repo link + CI workflow pending first login |
+| GitHub / CI | Linked to [FrankyFrank43/CMMS.Ver.1.00](https://github.com/FrankyFrank43/CMMS.Ver.1.00); first commit pushed, CI workflow added |
 
 ## Structure
 
