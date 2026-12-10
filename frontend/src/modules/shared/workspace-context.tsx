@@ -1,0 +1,131 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react'
+import {
+  CONFIG_KEY,
+  DEMO_USER,
+  makeSeed,
+  type AuditLogEntry,
+  type ChangeEntry,
+  type WorkspaceState,
+} from './workspace-data'
+
+export interface ChangeInput {
+  module: string
+  entity: string
+  action: string
+  detail: string
+}
+
+export type AuditInput = Omit<AuditLogEntry, 'id' | 'at' | 'actor'>
+
+interface WorkspaceContextValue {
+  state: WorkspaceState
+  update: (
+    mutator: (draft: WorkspaceState) => void,
+    change?: ChangeInput | ChangeInput[],
+    audit?: AuditInput | AuditInput[],
+  ) => void
+  reset: () => void
+}
+
+const WorkspaceContext = createContext<WorkspaceContextValue | null>(null)
+
+function hydrate(): WorkspaceState {
+  const seed = makeSeed()
+  try {
+    const raw = localStorage.getItem(CONFIG_KEY)
+    if (!raw) return seed
+    const parsed = JSON.parse(raw) as Partial<WorkspaceState>
+    return {
+      ...seed,
+      ...parsed,
+      general: { ...seed.general, ...(parsed.general ?? {}) },
+      password: { ...seed.password, ...(parsed.password ?? {}) },
+      ad: { ...seed.ad, ...(parsed.ad ?? {}) },
+      permissions: parsed.permissions ?? seed.permissions,
+      siteScopes: parsed.siteScopes ?? seed.siteScopes,
+    }
+  } catch {
+    return seed
+  }
+}
+
+function nowIso() {
+  return new Date().toISOString()
+}
+
+export function newId(prefix: string) {
+  const random =
+    typeof crypto !== 'undefined' && 'randomUUID' in crypto
+      ? crypto.randomUUID().slice(0, 8)
+      : Math.random().toString(36).slice(2, 10)
+  return `${prefix}-${random}`
+}
+
+export function WorkspaceProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<WorkspaceState>(hydrate)
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(CONFIG_KEY, JSON.stringify(state))
+    } catch {
+      // storage may be full or unavailable — keep the session working
+    }
+  }, [state])
+
+  const update = useCallback<WorkspaceContextValue['update']>((mutator, change, audit) => {
+    setState((previous) => {
+      const draft =
+        typeof structuredClone === 'function'
+          ? structuredClone(previous)
+          : (JSON.parse(JSON.stringify(previous)) as WorkspaceState)
+      mutator(draft)
+      const at = nowIso()
+      const changes = change ? (Array.isArray(change) ? change : [change]) : []
+      for (const entry of changes) {
+        const record: ChangeEntry = {
+          id: newId('ch'),
+          at,
+          by: DEMO_USER,
+          module: entry.module,
+          entity: entry.entity,
+          action: entry.action,
+          detail: entry.detail,
+        }
+        draft.changes = [record, ...draft.changes].slice(0, 250)
+      }
+      const audits = audit ? (Array.isArray(audit) ? audit : [audit]) : []
+      for (const entry of audits) {
+        const record: AuditLogEntry = { ...entry, id: newId('au'), at, actor: DEMO_USER }
+        draft.auditLog = [record, ...draft.auditLog].slice(0, 250)
+      }
+      return draft
+    })
+  }, [])
+
+  const reset = useCallback(() => {
+    try {
+      localStorage.removeItem(CONFIG_KEY)
+    } catch {
+      // ignore
+    }
+    setState(makeSeed())
+  }, [])
+
+  const value = useMemo(() => ({ state, update, reset }), [state, update, reset])
+
+  return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>
+}
+
+export function useWorkspace() {
+  const context = useContext(WorkspaceContext)
+  if (!context) throw new Error('useWorkspace must be used inside WorkspaceProvider')
+  return context
+}

@@ -6,6 +6,21 @@ import { useAuth } from '@/features/auth/auth-context'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { ModulePlaceholder } from '@/features/placeholder/ModulePlaceholder'
 import { SettingsPage } from '@/features/settings/SettingsPage'
+import { MasterSettingsLayout } from '@/modules/master-settings/MasterSettingsLayout'
+import { MasterDataPage } from '@/modules/master-settings/MasterDataPage'
+import { GeneralSettingsPage } from '@/modules/master-settings/GeneralSettingsPage'
+import { RulesAutomationPage } from '@/modules/master-settings/RulesAutomationPage'
+import { NotificationsPage } from '@/modules/master-settings/NotificationsPage'
+import { ReauthPage } from '@/modules/master-settings/ReauthPage'
+import { AuditConfigPage } from '@/modules/master-settings/AuditConfigPage'
+import { DocumentNoPage } from '@/modules/master-settings/DocumentConfigPage'
+import { PasswordPolicyPage } from '@/modules/master-settings/PasswordPolicyPage'
+import { AdministrationLayout } from '@/modules/administration/AdministrationLayout'
+import { AdministrationOverview } from '@/modules/administration/AdministrationOverview'
+import { StaffRecordsPage } from '@/modules/administration/StaffRecordsPage'
+import { AddStaffPage } from '@/modules/administration/AddStaffPage'
+import { StaffHierarchyPage } from '@/modules/administration/StaffHierarchyPage'
+import { UserAccessPage } from '@/modules/administration/UserAccessPage'
 import { MODULES } from '@/lib/nav'
 import { EmptyState } from '@/components/ui'
 
@@ -49,7 +64,9 @@ function NotFound() {
 }
 
 export default function App() {
-  const modules = MODULES.filter((module) => module.id !== 'dashboard' && module.id !== 'settings')
+  const modules = MODULES.filter(
+    (module) => !['dashboard', 'settings', 'administration', 'master-settings'].includes(module.id),
+  )
 
   return (
     <Routes>
@@ -63,6 +80,27 @@ export default function App() {
       >
         <Route index element={<DashboardPage />} />
         <Route path="/settings" element={<SettingsPage />} />
+
+        <Route path="/master-settings" element={<MasterSettingsLayout />}>
+          <Route index element={<Navigate to="/master-settings/master-data" replace />} />
+          <Route path="master-data" element={<MasterDataPage />} />
+          <Route path="general" element={<GeneralSettingsPage />} />
+          <Route path="rules" element={<RulesAutomationPage />} />
+          <Route path="notifications" element={<NotificationsPage />} />
+          <Route path="reauth" element={<ReauthPage />} />
+          <Route path="audit-config" element={<AuditConfigPage />} />
+          <Route path="document-no" element={<DocumentNoPage />} />
+          <Route path="password-policy" element={<PasswordPolicyPage />} />
+        </Route>
+
+        <Route path="/administration" element={<AdministrationLayout />}>
+          <Route index element={<AdministrationOverview />} />
+          <Route path="staff" element={<StaffRecordsPage />} />
+          <Route path="staff/new" element={<AddStaffPage />} />
+          <Route path="hierarchy" element={<StaffHierarchyPage />} />
+          <Route path="user-access" element={<UserAccessPage />} />
+        </Route>
+
         {modules.map((module) => (
           <Route key={module.id} path={module.path} element={<ModulePlaceholder module={module} />} />
         ))}
