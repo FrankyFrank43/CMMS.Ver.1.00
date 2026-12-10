@@ -286,6 +286,8 @@ export interface Staff {
   reportingTo: string | null
   lastLogin: string
   phone: string
+  userId?: string
+  avatarUrl?: string
 }
 
 export interface SodRule {
@@ -332,6 +334,7 @@ export interface WorkspaceState {
 
 export const CONFIG_KEY = 'cmms-workspace-v1'
 export const DEMO_USER = 'Muhd Zulfariz'
+export const SELF_STAFF_ID = 'st-017'
 export const SITE_NAMES = ['Site 1 — Klang', 'Site 2 — Ipoh'] as const
 export const DEPARTMENTS = [
   'Mechanical Maintenance',
@@ -350,6 +353,25 @@ const departments = [...DEPARTMENTS]
 const sites = [...SITE_NAMES]
 
 const staffSeed: Staff[] = [
+  {
+    id: SELF_STAFF_ID,
+    employeeId: 'KSS-10001',
+    name: 'Muhd Zulfariz',
+    email: 'manager@kossan.com',
+    department: 'Engineering',
+    position: 'Maintenance Manager',
+    sites: ['Site 1 — Klang', 'Site 2 — Ipoh'],
+    team: 'Maintenance Management',
+    role: 'manager',
+    status: 'active',
+    locked: false,
+    reportingTo: null,
+    lastLogin: '2026-12-10T08:45:00+08:00',
+    phone: '+60 12-345 6789',
+    userId: '00000000-0000-4000-8000-000000000001',
+    avatarUrl:
+      'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=96&h=96&q=80',
+  },
   {
     id: 'st-001',
     employeeId: 'KSS-10021',

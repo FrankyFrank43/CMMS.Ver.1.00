@@ -10,6 +10,7 @@ import {
 import {
   CONFIG_KEY,
   DEMO_USER,
+  SELF_STAFF_ID,
   makeSeed,
   type AuditLogEntry,
   type ChangeEntry,
@@ -62,6 +63,19 @@ function hydrate(): WorkspaceState {
       ...entry,
       detail: normalizeProblemLabels(entry.detail),
     }))
+    const selfSeed = seed.staff.find((person) => person.id === SELF_STAFF_ID)
+    if (
+      selfSeed &&
+      !merged.staff.some(
+        (person) =>
+          person.id === selfSeed.id ||
+          person.userId === selfSeed.userId ||
+          person.email.toLowerCase() === selfSeed.email.toLowerCase() ||
+          person.name.toLowerCase() === selfSeed.name.toLowerCase(),
+      )
+    ) {
+      merged.staff = [selfSeed, ...merged.staff]
+    }
     return merged
   } catch {
     return seed

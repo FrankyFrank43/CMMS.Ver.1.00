@@ -12,12 +12,13 @@ import {
   UsersRound,
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { Card, CardBody, Pill } from '@/components/ui'
+import { Avatar, Card, CardBody, Pill } from '@/components/ui'
 import { cn } from '@/lib/utils'
 import { useWorkspace } from '../shared/workspace-context'
 import {
   ROLES,
   ROLE_BY_KEY,
+  SELF_STAFF_ID,
   SITE_NAMES,
   departmentOptions,
   type RoleKey,
@@ -288,12 +289,15 @@ export function StaffRecordsPage() {
                       </td>
                       <td>
                         <div className="flex items-center gap-2">
-                          <span className="grid size-7 shrink-0 place-items-center rounded-full bg-brand-soft text-[9px] font-bold text-brand">
-                            {person.name.split(' ').map((part) => part[0]).slice(0, 2).join('')}
-                          </span>
+                          <Avatar name={person.name} src={person.avatarUrl} size="sm" />
                           <div className="min-w-0">
                             <p className="flex items-center gap-1.5 font-semibold text-ink">
                               {person.name}
+                              {person.id === SELF_STAFF_ID ? (
+                                <span className="rounded bg-brand-soft px-1 py-0.5 text-[8.5px] font-bold uppercase tracking-wide text-brand">
+                                  You
+                                </span>
+                              ) : null}
                               {inGroups.length > 0 ? (
                                 <span title={`Responsibility group: ${inGroups.join(', ')}`}>
                                   <ShieldAlert className="size-3.5 text-warning" />

@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
@@ -19,6 +21,7 @@ import { useAuth } from '@/features/auth/auth-context'
 import { useTheme } from '@/lib/theme'
 import { ROLE_LABELS } from '@/lib/types'
 import { Avatar } from '@/components/ui'
+import { ProfileDialog } from '@/features/auth/ProfileDialog'
 
 export function Topbar({
   onOpenNav,
@@ -37,6 +40,7 @@ export function Topbar({
   const { theme, toggle } = useTheme()
   const location = useLocation()
   const navigate = useNavigate()
+  const [profileOpen, setProfileOpen] = useState(false)
 
   const current = MODULES.find((m) => (m.path === '/' ? location.pathname === '/' : location.pathname.startsWith(m.path)))
 
@@ -141,7 +145,7 @@ export function Topbar({
                 </p>
               </div>
               <DropdownMenu.Item
-                onSelect={() => navigate('/administration')}
+                onSelect={() => setProfileOpen(true)}
                 className="mt-1 flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-[12px] font-medium text-ink-2 outline-none data-[highlighted]:bg-surface-2 data-[highlighted]:text-ink"
               >
                 <UserRound className="size-4 text-faint" /> My profile
@@ -168,6 +172,10 @@ export function Topbar({
             </DropdownMenu.Content>
           </DropdownMenu.Portal>
         </DropdownMenu.Root>
+
+        {profileOpen
+          ? createPortal(<ProfileDialog onClose={() => setProfileOpen(false)} />, document.body)
+          : null}
       </div>
     </header>
   )
