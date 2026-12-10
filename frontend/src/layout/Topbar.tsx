@@ -147,10 +147,10 @@ export function Topbar({
                 <UserRound className="size-4 text-faint" /> My profile
               </DropdownMenu.Item>
               <DropdownMenu.Item
-                onSelect={() => navigate('/settings')}
+                onSelect={() => navigate('/master-settings/general')}
                 className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-[12px] font-medium text-ink-2 outline-none data-[highlighted]:bg-surface-2 data-[highlighted]:text-ink"
               >
-                <Settings className="size-4 text-faint" /> Settings
+                <Settings className="size-4 text-faint" /> Master settings
               </DropdownMenu.Item>
               <DropdownMenu.Item
                 onSelect={onOpenHelp}

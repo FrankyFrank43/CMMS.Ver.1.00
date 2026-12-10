@@ -16,20 +16,14 @@ Computerised maintenance management for Kossan plant operations.
 
 </details>
 
-<details>
-<summary>Settings &amp; Admin Access — branding and site list</summary>
-
-![Settings](docs/screenshots/settings.jpeg)
-
-</details>
-
 ## Current status
 
 | Area | State |
 |---|---|
 | Dashboard | Built — KPIs, work order volume, status donut, priority jobs, alerts, upcoming PM, asset health, compliance, crew load |
-| Other 12 modules | Requirement-gathering placeholder pages with planned capabilities |
-| Settings & Admin Access | Built — logo upload, brand colour presets + custom hex, live preview, site list add/edit/remove |
+| Other 11 modules | Requirement-gathering placeholder pages with planned capabilities |
+| Master Settings | Built — master data, automation, notifications, re-auth & e-signature, audit config, document numbers, identity and brand identity |
+| Administration | Built — staff records, onboarding, hierarchy, seven-role permissions and segregation of duties |
 | App shell | Collapsible sidebar (icons only or full width, remembered), topbar, command palette (`Ctrl K`), theme switch, account menu, help dialog |
 | Auth | Supabase email/password + profile/role loading; demo mode while Supabase is not linked |
 | Database | Migration ready in `supabase/migrations/20261209090000_init.sql` — applying it is on hold |
@@ -43,9 +37,10 @@ CMMS/
   frontend/          Vite + React + TS + Tailwind app
     src/
       components/    Shared UI primitives
-      features/      auth, dashboard, settings, module placeholders
+      features/      auth, dashboard, branding and site contexts, module placeholders
       layout/        App shell, sidebar, topbar, command palette
       lib/           env, Supabase client, nav registry, theme, types, utils
+      modules/       Built Master Settings and Administration modules
       styles/        Tailwind entry + design tokens
   backend/           PHP 8.3 + Slim 4 API
     public/index.php Entry point
@@ -157,7 +152,7 @@ The migration seeds **Site 1 — Klang** and six areas. All tables have RLS enab
 - Tokens live in `frontend/src/styles/index.css` (`--brand`, `--surface`, `--ink`, radii, shadows) and are exposed to Tailwind through `@theme inline`, so `bg-surface`, `text-ink`, `border-line` and dark mode (`[data-theme="dark"]`) work everywhere.
 - The palette follows the Kossan red mark: warm neutral surfaces for the light and dark themes, with a computed brand set (`--brand`, `--brand-text`, `--brand-on-dark`, `--brand-soft`) so contrast stays readable on every surface.
 - `BrandingProvider` stores the uploaded logo and accent colour in this browser (`cmms-branding-v1`) and applies the accent to buttons, links, charts, focus rings and the sidebar; the sidebar uses a deep maroon gradient instead of navy.
-- `SitesProvider` stores the site list (`cmms-sites-v1`) and drives the sidebar site switcher, settings table and page footers.
+- `SitesProvider` stores the site list (`cmms-sites-v1`) and drives the sidebar site switcher, login screen and page footers.
 - Theme is applied before paint by an inline script in `index.html`; `ThemeProvider` persists the choice under `cmms-theme`. The collapsed sidebar state is saved under `cmms-sidebar-collapsed`.
 - Charts use Recharts; the prototype's hand-rolled SVG charts remain in `prototype/assets/js/charts.js` for reference.
 
@@ -166,4 +161,4 @@ The migration seeds **Site 1 — Klang** and six areas. All tables have RLS enab
 1. Link Supabase and apply the migration.
 2. Gather requirements module by module, starting with Work Order or Calendar.
 3. Replace demo dashboard data with Supabase queries (TanStack Query) as modules land.
-4. Move branding and the site list into Supabase tables with admin-only write policies.
+4. Move brand identity and the site list into Supabase tables with admin-only write policies.

@@ -43,7 +43,7 @@ function hydrate(): WorkspaceState {
     const raw = localStorage.getItem(CONFIG_KEY)
     if (!raw) return seed
     const parsed = JSON.parse(raw) as Partial<WorkspaceState>
-    return {
+    const merged: WorkspaceState = {
       ...seed,
       ...parsed,
       general: { ...seed.general, ...(parsed.general ?? {}) },
@@ -52,9 +52,27 @@ function hydrate(): WorkspaceState {
       permissions: parsed.permissions ?? seed.permissions,
       siteScopes: parsed.siteScopes ?? seed.siteScopes,
     }
+    // Keep previously stored history in step with renamed master-data labels.
+    merged.changes = merged.changes.map((entry) => ({
+      ...entry,
+      entity: normalizeProblemLabels(entry.entity),
+      detail: normalizeProblemLabels(entry.detail),
+    }))
+    merged.auditLog = merged.auditLog.map((entry) => ({
+      ...entry,
+      detail: normalizeProblemLabels(entry.detail),
+    }))
+    return merged
   } catch {
     return seed
   }
+}
+
+function normalizeProblemLabels(value: string) {
+  return value
+    .replaceAll('Reported Problem', 'Problem Description')
+    .replaceAll('Reported problem', 'Problem description')
+    .replaceAll('reported problem', 'problem description')
 }
 
 function nowIso() {

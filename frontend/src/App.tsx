@@ -5,7 +5,6 @@ import { LoginPage } from '@/features/auth/LoginPage'
 import { useAuth } from '@/features/auth/auth-context'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { ModulePlaceholder } from '@/features/placeholder/ModulePlaceholder'
-import { SettingsPage } from '@/features/settings/SettingsPage'
 import { MasterSettingsLayout } from '@/modules/master-settings/MasterSettingsLayout'
 import { MasterDataPage } from '@/modules/master-settings/MasterDataPage'
 import { GeneralSettingsPage } from '@/modules/master-settings/GeneralSettingsPage'
@@ -65,7 +64,7 @@ function NotFound() {
 
 export default function App() {
   const modules = MODULES.filter(
-    (module) => !['dashboard', 'settings', 'administration', 'master-settings'].includes(module.id),
+    (module) => !['dashboard', 'administration', 'master-settings'].includes(module.id),
   )
 
   return (
@@ -79,7 +78,6 @@ export default function App() {
         }
       >
         <Route index element={<DashboardPage />} />
-        <Route path="/settings" element={<SettingsPage />} />
 
         <Route path="/master-settings" element={<MasterSettingsLayout />}>
           <Route index element={<Navigate to="/master-settings/master-data" replace />} />

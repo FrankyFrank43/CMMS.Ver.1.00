@@ -5,6 +5,7 @@ import { Card, CardBody, CardHeader, Pill } from '@/components/ui'
 import { useWorkspace } from '../shared/workspace-context'
 import { siteOptions, type GeneralSettings } from '../shared/workspace-data'
 import { ConfirmDialog, Field, formatDateTime } from '../shared/kit'
+import { BrandIdentityCard } from './BrandIdentityCard'
 
 const TIMEZONES = [
   'Asia/Kuala_Lumpur (MYT, UTC+8)',
@@ -221,6 +222,8 @@ export function GeneralSettingsPage() {
           </Card>
         </div>
       </div>
+
+      <BrandIdentityCard />
 
       <Card>
         <CardHeader

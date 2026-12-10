@@ -235,7 +235,7 @@ export function MasterDataPage() {
       },
       {
         module: 'Master Data',
-        entity: `Reported Problem — ${input.code}`,
+        entity: `Problem Description — ${input.code}`,
         action: existing ? 'Updated' : 'Created',
         detail: `${existing ? 'Updated' : 'Added'} ${input.name}`,
       },
@@ -395,7 +395,7 @@ export function MasterDataPage() {
         onChange={setTab}
         items={[
           { key: 'core', label: 'Core Lists', count: state.core.length },
-          { key: 'problems', label: 'Reported Problem Setup', count: state.problems.length },
+          { key: 'problems', label: 'Problem Description Setup', count: state.problems.length },
           { key: 'faults', label: 'Fault Code Setup', count: state.faultCodes.length },
         ]}
       />
@@ -562,7 +562,7 @@ export function MasterDataPage() {
             value={problemTab}
             onChange={setProblemTab}
             items={[
-              { key: 'problems', label: 'Problem master list', count: state.problems.length },
+              { key: 'problems', label: 'Problem Description List', count: state.problems.length },
               { key: 'templates', label: 'Area templates', count: state.problemTemplates.length },
               { key: 'links', label: 'Area linking', count: state.areaLinks.length },
             ]}
@@ -571,7 +571,7 @@ export function MasterDataPage() {
           {problemTab === 'problems' ? (
             <Card>
               <CardHeader
-                title="Reported problem master list"
+                title="Problem Description Master List"
                 sub="The problem statements a requester can choose on the work request form."
                 action={
                   <button type="button" onClick={() => setProblemDialog({ item: null })} className="btn btn-primary btn-sm">
@@ -595,7 +595,7 @@ export function MasterDataPage() {
                   </thead>
                   <tbody>
                     {problems.length === 0 ? (
-                      <NoRows colSpan={5}>No reported problems match the search.</NoRows>
+                      <NoRows colSpan={5}>No problem descriptions match the search.</NoRows>
                     ) : (
                       problems.map((problem) => (
                         <tr key={problem.id}>
@@ -1078,7 +1078,7 @@ export function MasterDataPage() {
 
       {problemDelete ? (
         <ConfirmDialog
-          title="Delete reported problem?"
+          title="Delete problem description?"
           message={
             <>
               <b className="text-ink-2">{problemDelete.name}</b> will be removed. Area templates referencing it keep the
@@ -1098,7 +1098,7 @@ export function MasterDataPage() {
               },
               {
                 module: 'Master Data',
-                entity: `Reported Problem — ${problemDelete.code}`,
+                entity: `Problem Description — ${problemDelete.code}`,
                 action: 'Deactivated',
                 detail: `Removed ${problemDelete.name}`,
               },
@@ -1475,7 +1475,7 @@ function ProblemDialog({
 
   return (
     <Modal
-      title={item ? 'Edit reported problem' : 'Add reported problem'}
+      title={item ? 'Edit problem description' : 'Add problem description'}
       sub="This wording appears directly on the requester form."
       icon={<ClipboardList className="size-4" />}
       onClose={onClose}

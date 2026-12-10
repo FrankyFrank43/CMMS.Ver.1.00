@@ -11,7 +11,6 @@ import {
   MapPin,
   Package,
   Repeat,
-  Settings2,
   ShieldCheck,
   Users,
   type LucideIcon,
@@ -216,7 +215,7 @@ export const MODULES: ModuleDef[] = [
     icon: Database,
     description: 'Controlled lists, automation, escalation, signatures, audit rules and identity policy.',
     planned: [
-      { title: 'Master data', desc: 'Core lists, reported problems, area templates, fault codes and asset mapping.' },
+      { title: 'Master data', desc: 'Core lists, problem descriptions, area templates, fault codes and asset mapping.' },
       { title: 'Automation & escalation', desc: 'Rules, responsibility groups and notification routing.' },
       { title: 'Audit & signature', desc: 'Re-authentication, audit trail coverage and controlled document numbers.' },
       { title: 'Identity policy', desc: 'Directory single sign-on and the fallback password policy.' },
@@ -234,20 +233,6 @@ export const MODULES: ModuleDef[] = [
       { title: 'Hierarchy', desc: 'Department, manager, supervisor and team reporting structure.' },
       { title: 'User access', desc: 'Seven roles with module-level permissions and site scope.' },
       { title: 'Segregation of duties', desc: 'Conflicting actions blocked by policy with audited overrides.' },
-    ],
-  },
-  {
-    id: 'settings',
-    label: 'Settings & Admin Access',
-    path: '/settings',
-    group: 'System',
-    icon: Settings2,
-    description: 'Organisation profile, numbering, notifications and integrations.',
-    planned: [
-      { title: 'Organisation profile', desc: 'Plants, shifts, currency, time zone and working calendar.' },
-      { title: 'Numbering & statuses', desc: 'Work order sequences, custom statuses and priorities.' },
-      { title: 'Notifications', desc: 'Email, mobile push and escalation rules per event.' },
-      { title: 'Integrations', desc: 'ERP, procurement, IoT gateways and API keys.' },
     ],
   },
 ]

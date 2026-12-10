@@ -894,7 +894,7 @@ const sodSeed: SodRule[] = [
 
 const changesSeed: ChangeEntry[] = [
   { id: 'ch-1', at: '2026-12-10T08:05:00+08:00', by: 'Lim Wei Jie', module: 'Administration', entity: 'Hafiz Ismail (KSS-10602)', action: 'Deactivated', detail: 'Resigned — responsibility group replacement pending' },
-  { id: 'ch-2', at: '2026-12-09T16:40:00+08:00', by: 'Rosli Ahmad', module: 'Master Data', entity: 'Reported Problem — PRB-006', action: 'Updated', detail: 'Description clarified' },
+  { id: 'ch-2', at: '2026-12-09T16:40:00+08:00', by: 'Rosli Ahmad', module: 'Master Data', entity: 'Problem Description — PRB-006', action: 'Updated', detail: 'Description clarified' },
   { id: 'ch-3', at: '2026-12-09T15:12:00+08:00', by: 'Nurul Izzah', module: 'Master Data', entity: 'Fault Template — Centrifugal Pump', action: 'Updated', detail: 'Added F-ME-006 seal face wear' },
   { id: 'ch-4', at: '2026-12-09T09:30:00+08:00', by: 'Muhd Zulfariz', module: 'Notifications', entity: 'Utilities Breakdown Response', action: 'Updated', detail: 'Level 1 PIC is inactive — replacement required' },
   { id: 'ch-5', at: '2026-12-08T17:50:00+08:00', by: 'Azlan Rahman', module: 'Rules / Automation', entity: 'PM overdue escalation', action: 'Updated', detail: 'Level 2 escalation changed to 48h' },
