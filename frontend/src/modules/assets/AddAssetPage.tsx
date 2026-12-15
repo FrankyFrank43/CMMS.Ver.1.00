@@ -71,7 +71,7 @@ export function AddAssetPage() {
       Boolean(assetId.trim()) &&
       assets.some(
         (a) =>
-          a.status !== 'Disposed' &&
+          a.status !== 'Dispose' &&
           a.assetId.toUpperCase() === assetId.trim().toUpperCase(),
       ),
     [assets, assetId],

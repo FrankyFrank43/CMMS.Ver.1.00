@@ -12,13 +12,29 @@ import { useLocationStore } from './locationStore'
 
 export type AssetClassification = 'Serialized Asset' | 'Warehouse Spare Unit'
 export type AssetCriticality = 'High' | 'Medium' | 'Low'
-export type AssetStatus =
-  | 'Draft'
-  | 'Pending Buy-off'
-  | 'Active'
-  | 'Under Maintenance'
-  | 'Inactive'
-  | 'Disposed'
+export type AssetStatus = string
+export interface AssetStatusOption {
+  id: string
+  name: string
+  active: boolean
+}
+
+export const DEFAULT_ASSET_STATUSES: AssetStatusOption[] = [
+  { id: 'astatus-active', name: 'Active', active: true },
+  { id: 'astatus-in-active', name: 'In-active', active: true },
+  { id: 'astatus-in-workshop', name: 'In-workshop', active: true },
+  { id: 'astatus-new-unit', name: 'New Unit', active: true },
+  { id: 'astatus-dispose', name: 'Dispose', active: true },
+  { id: 'astatus-draft', name: 'Draft', active: true },
+  { id: 'astatus-pending-buyoff', name: 'Pending Buy-off', active: true },
+  { id: 'astatus-under-maintenance', name: 'Under Maintenance', active: true },
+]
+
+export const LEGACY_ASSET_STATUS_MAP: Record<string, string> = {
+  Inactive: 'In-active',
+  Disposed: 'Dispose',
+}
+
 export type AssetOperationalStatus = 'Available' | 'Under Maintenance' | 'Breakdown' | 'Offline'
 
 export interface BomPart {
@@ -129,6 +145,7 @@ export interface AssetOperation {
   toLocationPath?: string
   toSectionId?: string
   toSectionName?: string
+  resultingAssetStatus?: AssetStatus
   requestedDate: string
   effectiveDate: string
   reason: string
@@ -144,6 +161,7 @@ export interface AssetOperation {
 
 const ASSETS_KEY = 'kossan_cmms_assets_v1'
 const OPS_KEY = 'kossan_cmms_asset_ops_v1'
+const ASSET_STATUSES_KEY = 'kossan_cmms_asset_statuses_v1'
 
 function makeSeedAssets(): Asset[] {
   const now = '2026-12-10T06:00:00.000Z'
@@ -443,7 +461,7 @@ function makeSeedAssets(): Asset[] {
       affectsProduction: false,
       affectsQuality: false,
       affectsSafety: false,
-      status: 'Disposed',
+      status: 'Dispose',
       operationalStatus: 'Offline',
       ownerId: 'st-05',
       pmOverdue: false,
@@ -571,9 +589,26 @@ function hydrateAssets(): Asset[] {
     const raw = localStorage.getItem(ASSETS_KEY)
     if (!raw) return makeSeedAssets()
     const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) && parsed.length > 0 ? (parsed as Asset[]) : makeSeedAssets()
+    if (!Array.isArray(parsed) || parsed.length === 0) return makeSeedAssets()
+    return (parsed as Asset[]).map((asset) => ({
+      ...asset,
+      status: LEGACY_ASSET_STATUS_MAP[asset.status] ?? asset.status,
+    }))
   } catch {
     return makeSeedAssets()
+  }
+}
+
+function hydrateAssetStatuses(): AssetStatusOption[] {
+  try {
+    const raw = localStorage.getItem(ASSET_STATUSES_KEY)
+    if (!raw) return DEFAULT_ASSET_STATUSES
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) && parsed.length > 0
+      ? (parsed as AssetStatusOption[])
+      : DEFAULT_ASSET_STATUSES
+  } catch {
+    return DEFAULT_ASSET_STATUSES
   }
 }
 
@@ -582,9 +617,27 @@ function hydrateOperations(): AssetOperation[] {
     const raw = localStorage.getItem(OPS_KEY)
     if (!raw) return makeSeedOperations()
     const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) && parsed.length > 0
-      ? (parsed as AssetOperation[])
-      : makeSeedOperations()
+    if (!Array.isArray(parsed) || parsed.length === 0) return makeSeedOperations()
+    return (parsed as AssetOperation[]).map((op) => {
+      // Legacy "Approved" operations used to wait for a manual Execute step.
+      // Execution is now automatic on final approval, so return them to the
+      // approval queue instead of leaving them stranded.
+      const legacyApproved = op.status === 'Approved'
+      return {
+        ...op,
+        status: legacyApproved ? 'Pending Approval' : op.status,
+        approvers: legacyApproved
+          ? op.approvers.map((ap) =>
+              ap.status === 'Approved'
+                ? { ...ap, status: 'Pending' as const, decidedAt: undefined, comment: undefined }
+                : ap,
+            )
+          : op.approvers,
+        resultingAssetStatus: op.resultingAssetStatus
+          ? (LEGACY_ASSET_STATUS_MAP[op.resultingAssetStatus] ?? op.resultingAssetStatus)
+          : undefined,
+      }
+    })
   } catch {
     return makeSeedOperations()
   }
@@ -593,6 +646,10 @@ function hydrateOperations(): AssetOperation[] {
 interface AssetContextValue {
   assets: Asset[]
   operations: AssetOperation[]
+  assetStatuses: AssetStatusOption[]
+  addAssetStatus: (name: string) => AssetStatusOption | null
+  renameAssetStatus: (id: string, name: string) => void
+  toggleAssetStatusActive: (id: string) => void
   addAsset: (asset: Omit<Asset, 'id' | 'lastUpdatedAt'>) => Asset
   updateAsset: (id: string, patch: Partial<Asset>) => void
   addOperation: (op: Omit<AssetOperation, 'id' | 'operationNo' | 'createdAt'>) => AssetOperation
@@ -605,7 +662,8 @@ interface AssetContextValue {
     stepOrder: number,
     decision: 'Approved' | 'Rejected',
     comment?: string,
-  ) => void
+    actorName?: string,
+  ) => OperationStatus | undefined
   executeOperation: (opId: string, actorName: string) => void
 }
 
@@ -631,6 +689,60 @@ export function AssetProvider({ children }: { children: ReactNode }) {
       // ignore
     }
   }, [operations])
+
+  const [assetStatuses, setAssetStatuses] = useState<AssetStatusOption[]>(hydrateAssetStatuses)
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(ASSET_STATUSES_KEY, JSON.stringify(assetStatuses))
+    } catch {
+      // ignore
+    }
+  }, [assetStatuses])
+
+  const addAssetStatus = useCallback(
+    (name: string): AssetStatusOption | null => {
+      const trimmed = name.trim()
+      if (!trimmed) return null
+      if (assetStatuses.some((s) => s.name.toLowerCase() === trimmed.toLowerCase())) return null
+      const created: AssetStatusOption = {
+        id: `astatus-${Date.now()}`,
+        name: trimmed,
+        active: true,
+      }
+      setAssetStatuses((prev) => [...prev, created])
+      return created
+    },
+    [assetStatuses],
+  )
+
+  const renameAssetStatus = useCallback(
+    (id: string, name: string) => {
+      const trimmed = name.trim()
+      const target = assetStatuses.find((s) => s.id === id)
+      if (!trimmed || !target || trimmed === target.name) return
+      if (assetStatuses.some((s) => s.id !== id && s.name.toLowerCase() === trimmed.toLowerCase()))
+        return
+      setAssetStatuses((prev) => prev.map((s) => (s.id === id ? { ...s, name: trimmed } : s)))
+      setAssets((prev) =>
+        prev.map((a) => (a.status === target.name ? { ...a, status: trimmed } : a)),
+      )
+      setOperations((prev) =>
+        prev.map((op) =>
+          op.resultingAssetStatus === target.name
+            ? { ...op, resultingAssetStatus: trimmed }
+            : op,
+        ),
+      )
+    },
+    [assetStatuses],
+  )
+
+  const toggleAssetStatusActive = useCallback((id: string) => {
+    setAssetStatuses((prev) =>
+      prev.map((s) => (s.id === id ? { ...s, active: !s.active } : s)),
+    )
+  }, [])
 
   const addAsset = useCallback(
     (input: Omit<Asset, 'id' | 'lastUpdatedAt'>): Asset => {
@@ -690,34 +802,11 @@ export function AssetProvider({ children }: { children: ReactNode }) {
     setOperations((prev) => prev.map((op) => (op.id === id ? { ...op, ...patch } : op)))
   }, [])
 
-  const decideOperationStep = useCallback(
-    (opId: string, stepOrder: number, decision: 'Approved' | 'Rejected', comment?: string) => {
-      setOperations((prev) =>
-        prev.map((op) => {
-          if (op.id !== opId) return op
-          const nextApprovers = op.approvers.map((ap) =>
-            ap.stepOrder === stepOrder
-              ? { ...ap, status: decision, decidedAt: new Date().toISOString(), comment }
-              : ap,
-          )
-          const anyRejected = nextApprovers.some((ap) => ap.status === 'Rejected')
-          const allApproved = nextApprovers.every((ap) => ap.status === 'Approved')
-          return {
-            ...op,
-            approvers: nextApprovers,
-            status: anyRejected ? 'Rejected' : allApproved ? 'Approved' : 'Pending Approval',
-          }
-        }),
-      )
-    },
-    [],
-  )
-
-  const executeOperation = useCallback(
-    (opId: string, actorName: string) => {
-      const op = operations.find((o) => o.id === opId)
-      if (!op) return
+  const applyOperation = useCallback(
+    (op: AssetOperation, actorName: string) => {
       const now = new Date().toISOString()
+      const resultStatus =
+        op.resultingAssetStatus ?? (op.type === 'Dispose' ? 'Dispose' : 'Active')
 
       if (op.type === 'Transfer' && op.toLocationId && op.toLocationPath) {
         const asset = assets.find((a) => a.id === op.assetId)
@@ -736,6 +825,7 @@ export function AssetProvider({ children }: { children: ReactNode }) {
             a.id === op.assetId
               ? {
                   ...a,
+                  status: resultStatus,
                   locationId: op.toLocationId!,
                   locationPath: op.toLocationPath!,
                   lastUpdatedAt: now,
@@ -770,7 +860,7 @@ export function AssetProvider({ children }: { children: ReactNode }) {
             if (a.id === op.assetId) {
               return {
                 ...a,
-                status: 'Under Maintenance',
+                status: resultStatus,
                 operationalStatus: 'Under Maintenance',
                 locationId: 'loc-area-whs',
                 locationPath: 'Site A → Plant 1 → Finished Goods Warehouse',
@@ -829,7 +919,7 @@ export function AssetProvider({ children }: { children: ReactNode }) {
             a.id === op.assetId
               ? {
                   ...a,
-                  status: 'Disposed',
+                  status: resultStatus,
                   operationalStatus: 'Offline',
                   lastUpdatedAt: now,
                   lastUpdatedBy: actorName,
@@ -839,7 +929,7 @@ export function AssetProvider({ children }: { children: ReactNode }) {
                       date: now,
                       type: 'Disposal',
                       fromLocation: a.locationPath,
-                      reason: `${op.disposalMethod ?? 'Disposed'}: ${op.reason}`,
+                      reason: `${op.disposalMethod ?? 'Dispose'}: ${op.reason}`,
                       performedBy: actorName,
                     },
                     ...a.lifecycleHistory,
@@ -861,7 +951,7 @@ export function AssetProvider({ children }: { children: ReactNode }) {
             a.id === op.assetId
               ? {
                   ...a,
-                  status: 'Active',
+                  status: resultStatus,
                   operationalStatus: 'Available',
                   lastUpdatedAt: now,
                   lastUpdatedBy: actorName,
@@ -881,18 +971,79 @@ export function AssetProvider({ children }: { children: ReactNode }) {
           ),
         )
       }
+    },
+    [assets, updateLocation],
+  )
 
+  const decideOperationStep = useCallback(
+    (
+      opId: string,
+      stepOrder: number,
+      decision: 'Approved' | 'Rejected',
+      comment?: string,
+      actorName = 'System',
+    ): OperationStatus | undefined => {
+      const op = operations.find((o) => o.id === opId)
+      if (!op) return undefined
+      const nextApprovers = op.approvers.map((ap) =>
+        ap.stepOrder === stepOrder
+          ? { ...ap, status: decision, decidedAt: new Date().toISOString(), comment }
+          : ap,
+      )
+      if (nextApprovers.some((ap) => ap.status === 'Rejected')) {
+        setOperations((prev) =>
+          prev.map((o) =>
+            o.id === opId ? { ...o, approvers: nextApprovers, status: 'Rejected' } : o,
+          ),
+        )
+        return 'Rejected'
+      }
+      const allApproved =
+        nextApprovers.length > 0 && nextApprovers.every((ap) => ap.status === 'Approved')
+      if (!allApproved) {
+        setOperations((prev) =>
+          prev.map((o) =>
+            o.id === opId ? { ...o, approvers: nextApprovers, status: 'Pending Approval' } : o,
+          ),
+        )
+        return 'Pending Approval'
+      }
+
+      // Final approval: apply the operation and sync the Location Registry automatically.
+      setOperations((prev) =>
+        prev.map((o) =>
+          o.id === opId ? { ...o, approvers: nextApprovers, status: 'Approved' } : o,
+        ),
+      )
+      applyOperation({ ...op, approvers: nextApprovers, status: 'Approved' }, actorName)
+      setOperations((prev) =>
+        prev.map((o) => (o.id === opId ? { ...o, status: 'Completed' } : o)),
+      )
+      return 'Completed'
+    },
+    [operations, applyOperation],
+  )
+
+  const executeOperation = useCallback(
+    (opId: string, actorName: string) => {
+      const op = operations.find((o) => o.id === opId)
+      if (!op) return
+      applyOperation(op, actorName)
       setOperations((prev) =>
         prev.map((o) => (o.id === opId ? { ...o, status: 'Completed' } : o)),
       )
     },
-    [operations, assets, updateLocation],
+    [operations, applyOperation],
   )
 
   const value = useMemo(
     () => ({
       assets,
       operations,
+      assetStatuses,
+      addAssetStatus,
+      renameAssetStatus,
+      toggleAssetStatusActive,
       addAsset,
       updateAsset,
       addOperation,
@@ -904,6 +1055,10 @@ export function AssetProvider({ children }: { children: ReactNode }) {
     [
       assets,
       operations,
+      assetStatuses,
+      addAssetStatus,
+      renameAssetStatus,
+      toggleAssetStatusActive,
       addAsset,
       updateAsset,
       addOperation,

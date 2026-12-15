@@ -9,7 +9,6 @@ import {
   QrCode,
   Save,
   Search,
-  ShieldCheck,
   Trash2,
   X,
   XCircle,
@@ -38,6 +37,7 @@ interface WorkspaceRow {
   assetName: string
   toLocationId: string
   toSectionId: string
+  resultingStatus: string
   possession: string
   status: string
   notes: string
@@ -88,14 +88,20 @@ function getSectionForLocation(
   return undefined
 }
 
+/** Post-operation status defaults per operation type. */
+function defaultResultStatus(type: OperationType | ''): string {
+  if (type === 'Dispose') return 'Dispose'
+  return 'Active'
+}
+
 export function AssetOperationsPage() {
   const {
     assets,
     operations,
+    assetStatuses,
     addOperations,
     updateOperation,
     decideOperationStep,
-    executeOperation,
   } = useAssetStore()
   const { locations } = useLocationStore()
   const { state: workspace, update: updateWorkspace } = useWorkspace()
@@ -109,7 +115,7 @@ export function AssetOperationsPage() {
   const [reviewOp, setReviewOp] = useState<AssetOperation | null>(null)
   const [reauthAction, setReauthAction] = useState<{
     op: AssetOperation
-    kind: 'approve' | 'reject' | 'execute'
+    kind: 'approve' | 'reject'
   } | null>(null)
 
   // Image 2: Step 1 Create Form State
@@ -224,6 +230,7 @@ export function AssetOperationsPage() {
         : getLocationPathString(toLocationId, locations),
       toSectionId: section?.id,
       toSectionName: section?.name,
+      resultingAssetStatus: row.resultingStatus,
       requestedDate: new Date().toISOString().slice(0, 10),
       effectiveDate: new Date().toISOString().slice(0, 10),
       reason: `${opTitle}${row.notes ? ` — ${row.notes}` : opRemarks ? ` — ${opRemarks}` : ''}`,
@@ -252,6 +259,7 @@ export function AssetOperationsPage() {
         toLocationId:
           opType === 'Dispose' ? asset.locationId : opLocationId || locations[0]?.id || '',
         toSectionId: opType === 'Dispose' ? (currentSection?.id ?? '') : '',
+        resultingStatus: defaultResultStatus(opType),
         possession: workspace.staff[0]?.name ?? 'Unassigned',
         status: 'ACTIVE',
         notes: '',
@@ -281,6 +289,7 @@ export function AssetOperationsPage() {
         assetName: asset.name,
         toLocationId: op.toLocationId ?? asset.locationId,
         toSectionId: op.toSectionId ?? '',
+        resultingStatus: op.resultingAssetStatus ?? defaultResultStatus(op.type),
         possession: workspace.staff[0]?.name ?? 'Unassigned',
         status: 'ACTIVE',
         notes: op.notes ?? '',
@@ -370,26 +379,23 @@ export function AssetOperationsPage() {
     if (!reauthAction) return
     const { op, kind } = reauthAction
     const actorName = profile?.full_name ?? 'System User'
+    const pendingStep = op.approvers.find((a) => a.status === 'Pending')
+    if (!pendingStep) {
+      setReauthAction(null)
+      setReviewOp(null)
+      return
+    }
 
-    if (kind === 'approve' || kind === 'reject') {
-      const pendingStep = op.approvers.find((a) => a.status === 'Pending')
-      if (pendingStep) {
-        decideOperationStep(
-          op.id,
-          pendingStep.stepOrder,
-          kind === 'approve' ? 'Approved' : 'Rejected',
-          reauthReason,
-        )
-      }
-      pushNotification({
-        title: `${op.operationNo} ${kind === 'approve' ? 'Approved' : 'Rejected'}`,
-        message: `${op.type} for ${op.assetName} was ${kind === 'approve' ? 'approved' : 'rejected'} by ${actorName}.`,
-        tone: kind === 'approve' ? 'success' : 'warning',
-        link: '/assets/operations',
-      })
-      toast.success(`${op.operationNo} ${kind === 'approve' ? 'approved' : 'rejected'}`)
-    } else if (kind === 'execute') {
-      executeOperation(op.id, actorName)
+    const nextStatus = decideOperationStep(
+      op.id,
+      pendingStep.stepOrder,
+      kind === 'approve' ? 'Approved' : 'Rejected',
+      reauthReason,
+      actorName,
+    )
+    const executed = nextStatus === 'Completed'
+
+    if (executed) {
       updateWorkspace(
         () => {},
         {
@@ -402,18 +408,25 @@ export function AssetOperationsPage() {
           module: 'Master Data',
           event: 'edit',
           reference: op.operationNo,
-          detail: `Executed ${op.type} for ${op.assetName}: ${reauthReason}`,
+          detail: `Approved and executed ${op.type} for ${op.assetName}: ${reauthReason}`,
           reason: reauthReason,
         },
       )
-      pushNotification({
-        title: `${op.operationNo} Completed`,
-        message: `${op.type} for ${op.assetName} executed & synced with Location Store.`,
-        tone: 'success',
-        link: '/assets/operations',
-      })
-      toast.success(`${op.operationNo} executed & Location Store synced`)
     }
+
+    pushNotification({
+      title: `${op.operationNo} ${executed ? 'Approved & Executed' : kind === 'approve' ? 'Approved' : 'Rejected'}`,
+      message: executed
+        ? `${op.type} for ${op.assetName} was approved by ${actorName} and synced with the Location Registry.`
+        : `${op.type} for ${op.assetName} was ${kind === 'approve' ? 'approved' : 'rejected'} by ${actorName}.`,
+      tone: kind === 'approve' ? 'success' : 'warning',
+      link: '/assets/operations',
+    })
+    toast.success(
+      executed
+        ? `${op.operationNo} approved, executed & Location Registry synced`
+        : `${op.operationNo} ${kind === 'approve' ? 'approved' : 'rejected'}`,
+    )
 
     setReauthAction(null)
     setReviewOp(null)
@@ -503,7 +516,7 @@ export function AssetOperationsPage() {
               >
                 <option value="">Select Assets…</option>
                 {assets
-                  .filter((a) => a.status !== 'Disposed')
+                  .filter((a) => a.status !== 'Dispose')
                   .map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.assetId} · {a.name}
@@ -539,6 +552,7 @@ export function AssetOperationsPage() {
                   <th className="px-3 py-2">Asset</th>
                   <th className="px-3 py-2">{isDispose ? 'Current Location' : 'To Location'}</th>
                   <th className="px-3 py-2">{isDispose ? 'Current Section' : 'To Section'}</th>
+                  <th className="px-3 py-2">Asset Status</th>
                   <th className="px-3 py-2">Possession</th>
                   <th className="px-3 py-2">Status</th>
                   <th className="px-3 py-2">Notes</th>
@@ -548,7 +562,7 @@ export function AssetOperationsPage() {
               <tbody className="divide-y divide-line">
                 {filteredRows.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="py-6 text-center text-muted">
+                    <td colSpan={9} className="py-6 text-center text-muted">
                       No assets added yet. Use the selector above to add assets.
                     </td>
                   </tr>
@@ -632,6 +646,30 @@ export function AssetOperationsPage() {
                               ))}
                             </select>
                           )}
+                        </td>
+                        <td className="px-3 py-2">
+                          <select
+                            value={row.resultingStatus}
+                            onChange={(e) =>
+                              setWsRows((prev) =>
+                                prev.map((r) =>
+                                  r.assetId === row.assetId
+                                    ? { ...r, resultingStatus: e.target.value }
+                                    : r,
+                                ),
+                              )
+                            }
+                            title="Asset status applied when the operation is approved"
+                            className="h-8 w-32 rounded-md border border-line bg-surface-2 px-2 text-[11.5px]"
+                          >
+                            {assetStatuses
+                              .filter((s) => s.active || s.name === row.resultingStatus)
+                              .map((s) => (
+                                <option key={s.id} value={s.name}>
+                                  {s.name}
+                                </option>
+                              ))}
+                          </select>
                         </td>
                         <td className="px-3 py-2 text-muted">{row.possession}</td>
                         <td className="px-3 py-2">
@@ -1026,6 +1064,12 @@ export function AssetOperationsPage() {
                   <b className="text-ink">To section:</b> {reviewOp.toSectionName}
                 </p>
               ) : null}
+              {reviewOp.resultingAssetStatus || reviewOp.status === 'Pending Approval' ? (
+                <p className="text-muted">
+                  <b className="text-ink">Asset status after approval:</b>{' '}
+                  {reviewOp.resultingAssetStatus ?? defaultResultStatus(reviewOp.type)}
+                </p>
+              ) : null}
               <div className="rounded-[10px] border border-line bg-surface-2 p-3">
                 <p className="mb-1.5 font-semibold text-ink">Approval Chain</p>
                 {reviewOp.approvers.map((ap) => (
@@ -1059,17 +1103,6 @@ export function AssetOperationsPage() {
                     Approve
                   </button>
                 </>
-              ) : null}
-
-              {editable && reviewOp.status === 'Approved' ? (
-                <button
-                  type="button"
-                  onClick={() => setReauthAction({ op: reviewOp, kind: 'execute' })}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-brand px-4 text-[12.5px] font-semibold text-white"
-                >
-                  <ShieldCheck className="size-3.5" />
-                  Execute &amp; Sync Location
-                </button>
               ) : null}
             </div>
           </div>

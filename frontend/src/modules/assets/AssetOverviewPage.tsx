@@ -26,7 +26,7 @@ import {
 } from '@/store/assetStore'
 
 export function AssetOverviewPage() {
-  const { assets, operations } = useAssetStore()
+  const { assets, operations, assetStatuses } = useAssetStore()
   const navigate = useNavigate()
 
   const [catFilter, setCatFilter] = useState('all')
@@ -50,8 +50,8 @@ export function AssetOverviewPage() {
   }, [assets, catFilter, critFilter, classFilter, statusFilter])
 
   const activeCount = filtered.filter((a) => a.status === 'Active').length
-  const inactiveCount = filtered.filter((a) => a.status === 'Inactive').length
-  const disposedCount = filtered.filter((a) => a.status === 'Disposed').length
+  const inactiveCount = filtered.filter((a) => a.status === 'In-active').length
+  const disposedCount = filtered.filter((a) => a.status === 'Dispose').length
   const highCritCount = filtered.filter((a) => a.criticality === 'High').length
   const maintOrBreakdown = filtered.filter(
     (a) => a.operationalStatus === 'Under Maintenance' || a.operationalStatus === 'Breakdown',
@@ -135,10 +135,13 @@ export function AssetOverviewPage() {
           className="h-8 rounded-[9px] border border-line bg-surface-2 px-2.5 text-[12px] text-ink outline-none"
         >
           <option value="all">All Statuses</option>
-          <option value="Active">Active</option>
-          <option value="Pending Buy-off">Pending Buy-off</option>
-          <option value="Under Maintenance">Under Maintenance</option>
-          <option value="Disposed">Disposed</option>
+          {assetStatuses
+            .filter((s) => s.active)
+            .map((s) => (
+              <option key={s.id} value={s.name}>
+                {s.name}
+              </option>
+            ))}
         </select>
       </div>
 
@@ -155,7 +158,7 @@ export function AssetOverviewPage() {
           </div>
           <p className="mt-2 text-[24px] font-bold text-ink">{filtered.length}</p>
           <p className="mt-1 text-[11px] text-muted">
-            {activeCount} Active · {inactiveCount} Inactive · {disposedCount} Disposed
+            {activeCount} Active · {inactiveCount} In-active · {disposedCount} Disposed
           </p>
         </button>
 

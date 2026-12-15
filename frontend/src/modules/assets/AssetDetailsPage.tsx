@@ -60,7 +60,7 @@ export function AssetDetailsPage() {
 
   return (
     <div className="space-y-4">
-      {asset.status === 'Disposed' ? (
+      {asset.status === 'Dispose' ? (
         <div className="flex items-center gap-2.5 rounded-[12px] border border-red-500/40 bg-red-500/10 px-4 py-3 text-[12.5px] font-semibold text-red-700 dark:text-red-400">
           <ShieldAlert className="size-4 shrink-0" />
           Disposed Asset — Historical records preserved; new work creation is blocked.

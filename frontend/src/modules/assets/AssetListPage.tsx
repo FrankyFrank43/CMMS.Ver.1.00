@@ -13,7 +13,7 @@ import { useLocationStore } from '@/store/locationStore'
 import { cn } from '@/lib/utils'
 
 export function AssetListPage() {
-  const { assets } = useAssetStore()
+  const { assets, assetStatuses } = useAssetStore()
   const { locations } = useLocationStore()
   const navigate = useNavigate()
 
@@ -193,10 +193,13 @@ export function AssetListPage() {
           className="h-8 rounded-[9px] border border-line bg-surface-2 px-2.5 text-[12px] text-ink outline-none"
         >
           <option value="all">All Statuses</option>
-          <option value="Active">Active</option>
-          <option value="Pending Buy-off">Pending Buy-off</option>
-          <option value="Under Maintenance">Under Maintenance</option>
-          <option value="Disposed">Disposed</option>
+          {assetStatuses
+            .filter((s) => s.active)
+            .map((s) => (
+              <option key={s.id} value={s.name}>
+                {s.name}
+              </option>
+            ))}
         </select>
 
         <div className="ml-auto flex items-center gap-2">
@@ -293,7 +296,7 @@ export function AssetListPage() {
                         'rounded-full px-2 py-0.5 text-[10.5px] font-semibold',
                         a.status === 'Active'
                           ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                          : a.status === 'Disposed'
+                          : a.status === 'Dispose'
                             ? 'bg-slate-500/15 text-slate-600'
                             : 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
                       )}

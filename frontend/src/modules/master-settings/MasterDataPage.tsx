@@ -29,6 +29,7 @@ import {
   useLocationStore,
   type LocationLevel,
 } from '@/store/locationStore'
+import { useAssetStore, type AssetStatusOption } from '@/store/assetStore'
 import { useWorkspace, newId } from '../shared/workspace-context'
 import {
   FAULT_CATEGORIES,
@@ -75,7 +76,7 @@ const CORE_TYPES: {
 
 const LOCATION_KINDS = ['Line', 'Zone', 'Area', 'Functional Location'] as const
 
-type MainTab = 'core' | 'problems' | 'faults'
+type MainTab = 'core' | 'problems' | 'faults' | 'asset-status'
 type ProblemTab = 'problems' | 'templates' | 'links'
 type FaultTab = 'codes' | 'templates' | 'mapping'
 
@@ -92,6 +93,14 @@ interface CoreInput {
 
 export function MasterDataPage() {
   const { state, update } = useWorkspace()
+  const {
+    assets,
+    assetStatuses,
+    addAssetStatus,
+    renameAssetStatus,
+    toggleAssetStatusActive,
+  } = useAssetStore()
+  const [statusDialog, setStatusDialog] = useState<{ item: AssetStatusOption | null } | null>(null)
   const [locationKindTab, setLocationKindTab] = useState<'All' | (typeof LOCATION_KINDS)[number]>('All')
   const [tab, setTab] = useState<MainTab>('core')
   const [coreType, setCoreType] = useState<CoreType>('site')
@@ -403,6 +412,7 @@ export function MasterDataPage() {
           { key: 'core', label: 'Core Lists', count: state.core.length },
           { key: 'problems', label: 'Problem Description Setup', count: state.problems.length },
           { key: 'faults', label: 'Fault Code Setup', count: state.faultCodes.length },
+          { key: 'asset-status', label: 'Asset Status', count: assetStatuses.length },
         ]}
       />
 
@@ -1056,7 +1066,131 @@ export function MasterDataPage() {
         </div>
       ) : null}
 
+      {tab === 'asset-status' ? (
+        <Card>
+          <CardHeader
+            title="Asset Status Master List"
+            sub="Statuses available to operations and filters. Renaming updates every asset currently using it."
+            action={
+              <button
+                type="button"
+                onClick={() => setStatusDialog({ item: null })}
+                className="btn btn-primary btn-sm"
+              >
+                <Plus className="size-3.5" /> Add status
+              </button>
+            }
+          />
+          <div className="overflow-x-auto">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Status</th>
+                  <th>Assets using it</th>
+                  <th>Available</th>
+                  <th className="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {assetStatuses.map((status) => {
+                  const usage = assets.filter((a) => a.status === status.name).length
+                  return (
+                    <tr key={status.id}>
+                      <td className="font-semibold text-ink">{status.name}</td>
+                      <td>{usage}</td>
+                      <td>
+                        <Toggle
+                          checked={status.active}
+                          onChange={() => {
+                            toggleAssetStatusActive(status.id)
+                            update(
+                              () => {},
+                              {
+                                module: 'Master Data',
+                                entity: `Asset Status — ${status.name}`,
+                                action: status.active ? 'Deactivated' : 'Activated',
+                                detail: status.active
+                                  ? 'Hidden from new status selections'
+                                  : 'Available for new status selections',
+                              },
+                            )
+                            toast.success(
+                              `${status.name} ${status.active ? 'deactivated' : 'activated'}`,
+                            )
+                          }}
+                          label={status.active ? 'Available' : 'Hidden'}
+                        />
+                      </td>
+                      <td>
+                        <div className="flex items-center justify-end gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setStatusDialog({ item: status })}
+                            className="icon-btn icon-btn--sm"
+                            aria-label="Edit asset status"
+                          >
+                            <Pencil className="size-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className="flex items-start gap-2 border-t border-line px-4 py-3 text-[10.5px] text-muted">
+            <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-warning" />
+            Deactivated statuses remain on existing assets but are not offered in operation listings.
+          </div>
+        </Card>
+      ) : null}
+
       {/* Dialogs */}
+      {statusDialog ? (
+        <AssetStatusDialog
+          item={statusDialog.item}
+          onClose={() => setStatusDialog(null)}
+          onSave={(name) => {
+            const trimmed = name.trim()
+            if (!trimmed) return 'Enter a status name.'
+            const duplicate = assetStatuses.some(
+              (s) =>
+                s.id !== statusDialog.item?.id &&
+                s.name.toLowerCase() === trimmed.toLowerCase(),
+            )
+            if (duplicate) return `"${trimmed}" already exists.`
+            if (statusDialog.item) {
+              renameAssetStatus(statusDialog.item.id, trimmed)
+              update(
+                () => {},
+                {
+                  module: 'Master Data',
+                  entity: `Asset Status — ${trimmed}`,
+                  action: 'Edited',
+                  detail: `Renamed from ${statusDialog.item.name}`,
+                },
+              )
+              toast.success('Asset status updated')
+            } else {
+              addAssetStatus(trimmed)
+              update(
+                () => {},
+                {
+                  module: 'Master Data',
+                  entity: `Asset Status — ${trimmed}`,
+                  action: 'Created',
+                  detail: 'Asset status added',
+                },
+              )
+              toast.success('Asset status added')
+            }
+            setStatusDialog(null)
+            return null
+          }}
+        />
+      ) : null}
+
       {coreDialog ? (
         <CoreDialog
           type={coreType}
@@ -2010,5 +2144,59 @@ export function ChangeTimeline({
         </li>
       ))}
     </ol>
+  )
+}
+
+function AssetStatusDialog({
+  item,
+  onClose,
+  onSave,
+}: {
+  item: AssetStatusOption | null
+  onClose: () => void
+  onSave: (name: string) => string | null
+}) {
+  const [name, setName] = useState(item?.name ?? '')
+  const [error, setError] = useState<string | null>(null)
+
+  return (
+    <Modal
+      title={item ? 'Edit asset status' : 'Add asset status'}
+      sub="Statuses are used by asset operations, the asset register and reports."
+      icon={<Tags className="size-4" />}
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" onClick={onClose} className="btn">
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => {
+              const message = onSave(name)
+              if (message) setError(message)
+            }}
+          >
+            <Check className="size-4" /> {item ? 'Save changes' : 'Add status'}
+          </button>
+        </>
+      }
+    >
+      <Field label="Status name" htmlFor="asset-status-name">
+        <input
+          id="asset-status-name"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          className="input"
+          placeholder="e.g. Awaiting Inspection"
+        />
+      </Field>
+      {error ? (
+        <p className="mt-3 rounded-lg bg-danger-soft px-3 py-2 text-[11px] font-medium text-danger">
+          {error}
+        </p>
+      ) : null}
+    </Modal>
   )
 }
