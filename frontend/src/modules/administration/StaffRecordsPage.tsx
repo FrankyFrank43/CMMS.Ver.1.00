@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { useAuth } from '@/features/auth/auth-context'
 import {
   Check,
   Download,
@@ -46,6 +47,7 @@ const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
 
 export function StaffRecordsPage() {
   const { state, update } = useWorkspace()
+  const { profile, updateProfile } = useAuth()
   const [params] = useSearchParams()
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<StatusFilter>('all')
@@ -55,7 +57,9 @@ export function StaffRecordsPage() {
   const [editing, setEditing] = useState<Staff | null>(null)
   const [accountAction, setAccountAction] = useState<{ person: Staff; action: 'deactivate' | 'reactivate' } | null>(null)
 
-  useEffect(() => {
+  const [prevParams, setPrevParams] = useState(params)
+  if (prevParams !== params) {
+    setPrevParams(params)
     const nextStatus = params.get('status')
     if (nextStatus === 'active' || nextStatus === 'inactive' || nextStatus === 'draft' || nextStatus === 'locked') {
       setStatus(nextStatus)
@@ -66,7 +70,7 @@ export function StaffRecordsPage() {
     if (nextDepartment) setDepartment(nextDepartment)
     const nextRole = params.get('role')
     if (nextRole && ROLES.some((item) => item.key === nextRole)) setRole(nextRole as RoleKey)
-  }, [params])
+  }
 
   const groupsFor = useMemo(() => {
     const map = new Map<string, string[]>()
@@ -133,6 +137,13 @@ export function StaffRecordsPage() {
         reason: 'Authorised account administration',
       },
     )
+    if (person.id === SELF_STAFF_ID || (profile?.email && person.email.toLowerCase() === profile.email.toLowerCase())) {
+      void updateProfile({
+        full_name: input.name.trim(),
+        email: input.email.trim(),
+        role: input.role as unknown as NonNullable<typeof profile>['role'],
+      })
+    }
     toast.success('Staff record updated', { description: `${input.name}'s authorised fields were saved.` })
     return null
   }

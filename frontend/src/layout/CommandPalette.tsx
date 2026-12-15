@@ -21,17 +21,20 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     )
   }, [query])
 
+  const [prevOpen, setPrevOpen] = useState(open)
+  if (prevOpen !== open) {
+    setPrevOpen(open)
+    if (open) {
+      setQuery('')
+      setActive(0)
+    }
+  }
+
   useEffect(() => {
     if (!open) return
-    setQuery('')
-    setActive(0)
     const id = window.setTimeout(() => inputRef.current?.focus(), 30)
     return () => window.clearTimeout(id)
   }, [open])
-
-  useEffect(() => {
-    setActive(0)
-  }, [query])
 
   if (!open) return null
 
@@ -56,7 +59,10 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
           <input
             ref={inputRef}
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value)
+              setActive(0)
+            }}
             onKeyDown={(e) => {
               if (e.key === 'ArrowDown') {
                 e.preventDefault()

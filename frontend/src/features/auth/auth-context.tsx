@@ -28,7 +28,7 @@ const DEMO_PROFILE: Profile = {
 
 export type AuthStatus = 'loading' | 'anonymous' | 'authenticated'
 
-export type ProfilePatch = Partial<Pick<Profile, 'full_name' | 'email' | 'phone' | 'avatar_url'>>
+export type ProfilePatch = Partial<Pick<Profile, 'full_name' | 'email' | 'phone' | 'avatar_url' | 'role'>>
 
 interface AuthContextValue {
   status: AuthStatus
@@ -67,6 +67,7 @@ function readDemoProfile(): Profile {
       email:
         typeof parsed.email === 'string' && parsed.email.trim() ? parsed.email.trim() : DEMO_PROFILE.email,
       phone: typeof parsed.phone === 'string' ? parsed.phone : DEMO_PROFILE.phone,
+      role: typeof parsed.role === 'string' ? (parsed.role as Profile['role']) : DEMO_PROFILE.role,
       avatar_url: typeof parsed.avatar_url === 'string' ? parsed.avatar_url : null,
     }
   } catch {

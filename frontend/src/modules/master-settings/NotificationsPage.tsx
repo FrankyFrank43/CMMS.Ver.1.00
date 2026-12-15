@@ -786,7 +786,7 @@ function TestRoutingDialog({
     }
   })
 
-  const base = new Date()
+  const [base] = useState(() => new Date())
   const at = (hours: number) =>
     new Intl.DateTimeFormat('en-MY', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).format(
       new Date(base.getTime() + hours * 3600 * 1000),

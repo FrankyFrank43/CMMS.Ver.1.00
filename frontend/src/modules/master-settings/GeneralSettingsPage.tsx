@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Clock3, Database, RotateCcw, Save, Settings2, ShieldAlert } from 'lucide-react'
 import { toast } from 'sonner'
 import { Card, CardBody, CardHeader, Pill } from '@/components/ui'
@@ -21,11 +21,13 @@ const TIME_FORMATS = ['24-hour', '12-hour']
 export function GeneralSettingsPage() {
   const { state, update, reset } = useWorkspace()
   const [form, setForm] = useState<GeneralSettings>(state.general)
+  const [prevGeneral, setPrevGeneral] = useState(state.general)
   const [resetOpen, setResetOpen] = useState(false)
 
-  useEffect(() => {
+  if (prevGeneral !== state.general) {
+    setPrevGeneral(state.general)
     setForm(state.general)
-  }, [state.general])
+  }
 
   const dirty = JSON.stringify(form) !== JSON.stringify(state.general)
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import {
   Check,
   KeyRound,
@@ -21,10 +21,18 @@ export function PasswordPolicyPage() {
   const { state, update } = useWorkspace()
   const [adForm, setAdForm] = useState<AdConfig>(state.ad)
   const [policy, setPolicy] = useState<PasswordPolicy>(state.password)
+  const [prevAd, setPrevAd] = useState(state.ad)
+  const [prevPassword, setPrevPassword] = useState(state.password)
   const [syncing, setSyncing] = useState(false)
 
-  useEffect(() => setAdForm(state.ad), [state.ad])
-  useEffect(() => setPolicy(state.password), [state.password])
+  if (prevAd !== state.ad) {
+    setPrevAd(state.ad)
+    setAdForm(state.ad)
+  }
+  if (prevPassword !== state.password) {
+    setPrevPassword(state.password)
+    setPolicy(state.password)
+  }
 
   function setAd<K extends keyof AdConfig>(key: K, value: AdConfig[K]) {
     setAdForm((current) => ({ ...current, [key]: value }))

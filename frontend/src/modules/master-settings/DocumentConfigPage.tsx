@@ -245,7 +245,7 @@ function DocumentDialog({
   const [recordType, setRecordType] = useState(item?.recordType ?? '')
   const [format, setFormat] = useState(item?.format ?? 'PEM-')
   const [revision, setRevision] = useState(item?.revision ?? 'Rev 01')
-  const [effectiveDate, setEffectiveDate] = useState(item?.effectiveDate ?? new Date().toISOString().slice(0, 10))
+  const [effectiveDate, setEffectiveDate] = useState(() => item?.effectiveDate ?? new Date().toISOString().slice(0, 10))
   const [status, setStatus] = useState<DocumentConfig['status']>(item?.status ?? 'Draft')
   const [error, setError] = useState<string | null>(null)
 

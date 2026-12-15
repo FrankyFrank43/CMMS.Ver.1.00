@@ -93,7 +93,7 @@ export function AppShell() {
           <span>Kossan CMMS · v0.1.0</span>
           <span className="hidden sm:inline">·</span>
           <span>{activeSite.name}</span>
-          <span className="ml-auto">Internal use only · © {new Date().getFullYear()} Kossan Rubber Industries</span>
+          <span className="ml-auto">Internal use only · © 2026 Kossan Rubber Industries</span>
         </footer>
       </div>
 

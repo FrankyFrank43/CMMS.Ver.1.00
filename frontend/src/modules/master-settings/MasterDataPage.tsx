@@ -24,6 +24,11 @@ import {
 import { toast } from 'sonner'
 import { Card, CardBody, CardHeader, Pill } from '@/components/ui'
 import { cn } from '@/lib/utils'
+import {
+  isValidParentForLevel,
+  useLocationStore,
+  type LocationLevel,
+} from '@/store/locationStore'
 import { useWorkspace, newId } from '../shared/workspace-context'
 import {
   FAULT_CATEGORIES,
@@ -63,7 +68,6 @@ const CORE_TYPES: {
   { key: 'site', label: 'Site', singular: 'site', icon: Building2, blurb: 'Top-level operating locations.' },
   { key: 'plant', label: 'Plant', singular: 'plant', icon: Factory, blurb: 'Plants and production units within a site.' },
   { key: 'department', label: 'Department', singular: 'department', icon: UsersRound, blurb: 'Owning departments for work and cost.' },
-  { key: 'location', label: 'Location', singular: 'location', icon: MapPin, blurb: 'Lines, zones, areas and functional locations.' },
   { key: 'priority', label: 'Priority', singular: 'priority', icon: Siren, blurb: 'SLA bands from emergency to planned.' },
   { key: 'category', label: 'Category', singular: 'category', icon: Tags, blurb: 'Work classification used in reporting.' },
   { key: 'action', label: 'Action Code', singular: 'action code', icon: ListChecks, blurb: 'Standard maintenance action codes.' },
@@ -81,12 +85,14 @@ interface CoreInput {
   description: string
   site: string
   kind: string
+  parentLocationId?: string
   slaHours: number
   status: RecordStatus
 }
 
 export function MasterDataPage() {
   const { state, update } = useWorkspace()
+  const [locationKindTab, setLocationKindTab] = useState<'All' | (typeof LOCATION_KINDS)[number]>('All')
   const [tab, setTab] = useState<MainTab>('core')
   const [coreType, setCoreType] = useState<CoreType>('site')
   const [coreSearch, setCoreSearch] = useState('')
@@ -759,6 +765,25 @@ export function MasterDataPage() {
               <Card className="xl:col-span-4">
                 <CardHeader title="Requester preview" sub="Exactly what the production user sees after selecting the area." />
                 <CardBody className="space-y-3">
+              {coreType === 'location' ? (
+                <div className="flex flex-wrap gap-1.5 border-b border-line pb-2">
+                  {(['All', ...LOCATION_KINDS] as const).map((kindOption) => (
+                    <button
+                      key={kindOption}
+                      type="button"
+                      onClick={() => setLocationKindTab(kindOption)}
+                      className={cn(
+                        'rounded-lg px-2.5 py-1 text-[11.5px] font-semibold transition-colors',
+                        locationKindTab === kindOption
+                          ? 'bg-brand text-white'
+                          : 'bg-surface-2 text-muted hover:text-ink',
+                      )}
+                    >
+                      {kindOption === 'All' ? 'All Locations' : `${kindOption}s`}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
                   <Field label="Area">
                     <select value={previewLinkId} onChange={(event) => setPreviewLinkId(event.target.value)} className="input">
                       {state.areaLinks.map((link) => (
@@ -1356,7 +1381,16 @@ function CoreDialog({
   const [name, setName] = useState(item?.name ?? '')
   const [description, setDescription] = useState(item?.description ?? '')
   const [site, setSite] = useState(item?.site ?? siteOptions[0])
+  const { locations } = useLocationStore()
   const [kind, setKind] = useState(item?.kind ?? 'Area')
+  const [parentLocationId, setParentLocationId] = useState('')
+  const validParents = useMemo(
+    () =>
+      locations.filter(
+        (loc) => loc.status === 'Active' && isValidParentForLevel(kind as LocationLevel, loc),
+      ),
+    [locations, kind],
+  )
   const [slaHours, setSlaHours] = useState(item?.slaHours ?? 24)
   const [status, setStatus] = useState<RecordStatus>(item?.status ?? 'active')
   const [error, setError] = useState<string | null>(null)
@@ -1411,15 +1445,39 @@ function CoreDialog({
       ) : null}
 
       {type === 'location' ? (
-        <Field label="Location type" className="mt-3" htmlFor="core-kind">
-          <select id="core-kind" value={kind} onChange={(event) => setKind(event.target.value)} className="input">
-            {LOCATION_KINDS.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </select>
-        </Field>
+        <>
+          <Field label="Location type" className="mt-3" htmlFor="core-kind">
+            <select
+              id="core-kind"
+              value={kind}
+              onChange={(event) => {
+                setKind(event.target.value)
+                setParentLocationId('')
+              }}
+              className="input"
+            >
+              {LOCATION_KINDS.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Parent location (auto-syncs to Location / Area module)" className="mt-3" htmlFor="core-parent">
+            <select
+              id="core-parent"
+              value={parentLocationId || validParents[0]?.id || ''}
+              onChange={(event) => setParentLocationId(event.target.value)}
+              className="input"
+            >
+              {validParents.map((p) => (
+                <option key={p.id} value={p.id}>
+                  [{p.level}] {p.locationCode} · {p.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </>
       ) : null}
 
       {type === 'priority' ? (

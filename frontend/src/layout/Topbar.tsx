@@ -22,6 +22,8 @@ import { useTheme } from '@/lib/theme'
 import { ROLE_LABELS } from '@/lib/types'
 import { Avatar } from '@/components/ui'
 import { ProfileDialog } from '@/features/auth/ProfileDialog'
+import { useWorkspace } from '@/modules/shared/workspace-context'
+import { ROLE_BY_KEY, SELF_STAFF_ID } from '@/modules/shared/workspace-data'
 
 export function Topbar({
   onOpenNav,
@@ -37,6 +39,12 @@ export function Topbar({
   onToggleSidebar: () => void
 }) {
   const { profile, demo, signOut } = useAuth()
+  const { state: workspace } = useWorkspace()
+  const selfStaff = workspace.staff.find(
+    (s) =>
+      s.id === SELF_STAFF_ID ||
+      (profile?.email && s.email.toLowerCase() === profile.email.toLowerCase()),
+  )
   const { theme, toggle } = useTheme()
   const location = useLocation()
   const navigate = useNavigate()
@@ -124,7 +132,7 @@ export function Topbar({
                   {profile?.full_name ?? 'Signed in'}
                 </span>
                 <span className="block text-left text-[10px] text-muted">
-                  {profile ? ROLE_LABELS[profile.role] : ''}
+                  {selfStaff?.position || (profile ? ROLE_LABELS[profile.role] : '')}
                 </span>
               </span>
               <ChevronDown className="hidden size-3.5 text-faint lg:block" />
@@ -141,7 +149,7 @@ export function Topbar({
                 <p className="truncate text-[12.5px] font-semibold text-ink">{profile?.full_name}</p>
                 <p className="truncate text-[10.5px] text-muted">{profile?.email}</p>
                 <p className="mt-1 inline-flex rounded bg-brand-soft px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-wide text-brand">
-                  {profile ? ROLE_LABELS[profile.role] : 'Guest'}
+                  {(selfStaff && ROLE_BY_KEY[selfStaff.role]?.name) || (profile ? ROLE_LABELS[profile.role] : 'Guest')}
                 </p>
               </div>
               <DropdownMenu.Item

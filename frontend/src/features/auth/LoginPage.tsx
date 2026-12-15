@@ -82,7 +82,7 @@ export function LoginPage() {
         </div>
 
         <p className="text-[10.5px] text-[#b7a6aa]">
-          © {new Date().getFullYear()} Kossan Rubber Industries Bhd · Internal use only
+          © 2026 Kossan Rubber Industries Bhd · Internal use only
         </p>
       </div>
 

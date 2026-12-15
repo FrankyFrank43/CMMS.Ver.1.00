@@ -148,13 +148,17 @@ export function DashboardPage() {
 
   const statusTotal = useMemo(() => WO_STATUS.reduce((sum, item) => sum + item.value, 0), [])
 
+  const [todayLabel] = useState(() =>
+    new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }),
+  )
+
   return (
     <div className="space-y-4">
       {/* Page header */}
       <div className="flex flex-wrap items-end gap-3">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-brand">
-            {new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+            {todayLabel}
           </p>
           <h1 className="mt-1 text-[24px] font-bold tracking-[-0.035em] text-ink">
             {greeting()}, {profile?.full_name?.split(' ')[0] ?? 'there'}

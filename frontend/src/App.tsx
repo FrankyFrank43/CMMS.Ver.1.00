@@ -20,6 +20,21 @@ import { StaffRecordsPage } from '@/modules/administration/StaffRecordsPage'
 import { AddStaffPage } from '@/modules/administration/AddStaffPage'
 import { StaffHierarchyPage } from '@/modules/administration/StaffHierarchyPage'
 import { UserAccessPage } from '@/modules/administration/UserAccessPage'
+import { LocationProvider } from '@/store/locationStore'
+import { AssetProvider } from '@/store/assetStore'
+import { NotificationProvider } from '@/store/notificationStore'
+import { AssetsLayout } from '@/modules/assets/AssetsLayout'
+import { AssetOverviewPage } from '@/modules/assets/AssetOverviewPage'
+import { AssetLiveStatusPage } from '@/modules/assets/AssetLiveStatusPage'
+import { AssetListPage } from '@/modules/assets/AssetListPage'
+import { AddAssetPage } from '@/modules/assets/AddAssetPage'
+import { AssetOperationsPage } from '@/modules/assets/AssetOperationsPage'
+import { AssetDetailsPage } from '@/modules/assets/AssetDetailsPage'
+import { LocationsLayout } from '@/modules/locations/LocationsLayout'
+import { LocationOverviewPage } from '@/modules/locations/LocationOverviewPage'
+import { LocationLiveStatusPage } from '@/modules/locations/LocationLiveStatusPage'
+import { LocationListPage } from '@/modules/locations/LocationListPage'
+import { LocationDetailsPage } from '@/modules/locations/LocationDetailsPage'
 import { MODULES } from '@/lib/nav'
 import { EmptyState } from '@/components/ui'
 
@@ -64,11 +79,17 @@ function NotFound() {
 
 export default function App() {
   const modules = MODULES.filter(
-    (module) => !['dashboard', 'administration', 'master-settings'].includes(module.id),
+    (module) =>
+      !['dashboard', 'administration', 'master-settings', 'location', 'assets'].includes(
+        module.id,
+      ),
   )
 
   return (
-    <Routes>
+    <NotificationProvider>
+      <LocationProvider>
+        <AssetProvider>
+          <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route
         element={
@@ -99,11 +120,32 @@ export default function App() {
           <Route path="user-access" element={<UserAccessPage />} />
         </Route>
 
+        <Route path="/locations" element={<LocationsLayout />}>
+          <Route index element={<Navigate to="/locations/overview" replace />} />
+          <Route path="overview" element={<LocationOverviewPage />} />
+          <Route path="live-status" element={<LocationLiveStatusPage />} />
+          <Route path="list" element={<LocationListPage />} />
+          <Route path=":id" element={<LocationDetailsPage />} />
+        </Route>
+
+        <Route path="/assets" element={<AssetsLayout />}>
+          <Route index element={<Navigate to="/assets/overview" replace />} />
+          <Route path="overview" element={<AssetOverviewPage />} />
+          <Route path="live-status" element={<AssetLiveStatusPage />} />
+          <Route path="list" element={<AssetListPage />} />
+          <Route path="add" element={<AddAssetPage />} />
+          <Route path="operations" element={<AssetOperationsPage />} />
+          <Route path=":id" element={<AssetDetailsPage />} />
+        </Route>
+
         {modules.map((module) => (
           <Route key={module.id} path={module.path} element={<ModulePlaceholder module={module} />} />
         ))}
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
+        </AssetProvider>
+      </LocationProvider>
+    </NotificationProvider>
   )
 }

@@ -6,6 +6,8 @@ import { useSites } from '@/features/settings/sites-context'
 import { useBranding } from '@/features/settings/branding-context'
 import { ROLE_LABELS } from '@/lib/types'
 import { Avatar } from '@/components/ui'
+import { useWorkspace } from '@/modules/shared/workspace-context'
+import { SELF_STAFF_ID } from '@/modules/shared/workspace-data'
 import { cn } from '@/lib/utils'
 
 export function Sidebar({
@@ -22,6 +24,12 @@ export function Sidebar({
   const { profile } = useAuth()
   const { activeSite } = useSites()
   const { logo } = useBranding()
+  const { state: workspace } = useWorkspace()
+  const selfStaff = workspace.staff.find(
+    (s) =>
+      s.id === SELF_STAFF_ID ||
+      (profile?.email && s.email.toLowerCase() === profile.email.toLowerCase()),
+  )
 
   return (
     <>
@@ -205,7 +213,7 @@ export function Sidebar({
                 {profile?.full_name ?? 'Signed in'}
               </p>
               <p className="truncate text-[9.5px] text-[#a79a9e]">
-                {profile ? ROLE_LABELS[profile.role] : ''}
+                {selfStaff?.position || (profile ? ROLE_LABELS[profile.role] : '')}
               </p>
             </div>
             <span
