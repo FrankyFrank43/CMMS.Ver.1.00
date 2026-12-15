@@ -157,6 +157,9 @@ export interface AssetOperation {
   approvers: OperationApprover[]
   status: OperationStatus
   createdAt: string
+  /** Set when the final approval automatically executes the operation. */
+  completedAt?: string
+  executedByName?: string
 }
 
 const ASSETS_KEY = 'kossan_cmms_assets_v1'
@@ -580,6 +583,8 @@ function makeSeedOperations(): AssetOperation[] {
       ],
       status: 'Completed',
       createdAt: '2026-12-08T08:00:00.000Z',
+      completedAt: '2026-12-08T09:05:00.000Z',
+      executedByName: 'Muhd Zulfariz',
     },
   ]
 }
@@ -623,6 +628,10 @@ function hydrateOperations(): AssetOperation[] {
       // Execution is now automatic on final approval, so return them to the
       // approval queue instead of leaving them stranded.
       const legacyApproved = op.status === 'Approved'
+      const lastApproved = [...op.approvers]
+        .filter((ap) => ap.status === 'Approved' && ap.decidedAt)
+        .sort((a, b) => new Date(a.decidedAt!).getTime() - new Date(b.decidedAt!).getTime())
+        .at(-1)
       return {
         ...op,
         status: legacyApproved ? 'Pending Approval' : op.status,
@@ -633,6 +642,13 @@ function hydrateOperations(): AssetOperation[] {
                 : ap,
             )
           : op.approvers,
+        // Backfill completion audit fields for operations completed before they were captured.
+        completedAt:
+          op.completedAt ??
+          (op.status === 'Completed' ? lastApproved?.decidedAt : undefined),
+        executedByName:
+          op.executedByName ??
+          (op.status === 'Completed' ? lastApproved?.staffName : undefined),
         resultingAssetStatus: op.resultingAssetStatus
           ? (LEGACY_ASSET_STATUS_MAP[op.resultingAssetStatus] ?? op.resultingAssetStatus)
           : undefined,
@@ -1010,14 +1026,21 @@ export function AssetProvider({ children }: { children: ReactNode }) {
       }
 
       // Final approval: apply the operation and sync the Location Registry automatically.
+      const completedAt = new Date().toISOString()
       setOperations((prev) =>
         prev.map((o) =>
-          o.id === opId ? { ...o, approvers: nextApprovers, status: 'Approved' } : o,
+          o.id === opId
+            ? { ...o, approvers: nextApprovers, status: 'Approved' as const }
+            : o,
         ),
       )
       applyOperation({ ...op, approvers: nextApprovers, status: 'Approved' }, actorName)
       setOperations((prev) =>
-        prev.map((o) => (o.id === opId ? { ...o, status: 'Completed' } : o)),
+        prev.map((o) =>
+          o.id === opId
+            ? { ...o, status: 'Completed' as const, completedAt, executedByName: actorName }
+            : o,
+        ),
       )
       return 'Completed'
     },
@@ -1030,7 +1053,16 @@ export function AssetProvider({ children }: { children: ReactNode }) {
       if (!op) return
       applyOperation(op, actorName)
       setOperations((prev) =>
-        prev.map((o) => (o.id === opId ? { ...o, status: 'Completed' } : o)),
+        prev.map((o) =>
+          o.id === opId
+            ? {
+                ...o,
+                status: 'Completed' as const,
+                completedAt: new Date().toISOString(),
+                executedByName: actorName,
+              }
+            : o,
+        ),
       )
     },
     [operations, applyOperation],

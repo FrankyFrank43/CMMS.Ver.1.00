@@ -1,9 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import {
   Camera,
   CheckCircle2,
   ChevronDown,
+  Clock,
+  MapPin,
   Pencil,
   Plus,
   QrCode,
@@ -92,6 +94,63 @@ function getSectionForLocation(
 function defaultResultStatus(type: OperationType | ''): string {
   if (type === 'Dispose') return 'Dispose'
   return 'Active'
+}
+
+/** Compact audit timestamp used in the operation detail view. */
+function formatStamp(value?: string) {
+  if (!value) return '—'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  return date.toLocaleString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+function durationBetween(start?: string, end?: string) {
+  if (!start || !end) return null
+  const ms = new Date(end).getTime() - new Date(start).getTime()
+  if (!Number.isFinite(ms) || ms < 0) return null
+  const minutes = Math.round(ms / 60000)
+  const hours = Math.floor(minutes / 60)
+  const days = Math.floor(hours / 24)
+  if (days > 0) return `${days}d ${hours % 24}h`
+  if (hours > 0) return `${hours}h ${minutes % 60}m`
+  return `${minutes}m`
+}
+
+function formatDay(value?: string) {
+  if (!value) return '—'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  return date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+}
+
+function operationStatusClass(status: OperationStatus) {
+  return cn(
+    'rounded-full px-2 py-0.5 text-[10.5px] font-semibold',
+    status === 'Draft'
+      ? 'bg-slate-500/15 text-slate-600 dark:text-slate-300'
+      : status === 'Completed'
+        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+        : status === 'Rejected'
+          ? 'bg-red-500/15 text-red-600'
+          : 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+  )
+}
+
+function DetailRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex gap-2 py-0.5">
+      <dt className="w-[86px] shrink-0 text-[10px] font-semibold uppercase tracking-wide text-faint">
+        {label}
+      </dt>
+      <dd className="min-w-0 flex-1 break-words text-[11.5px] text-ink">{children}</dd>
+    </div>
+  )
 }
 
 export function AssetOperationsPage() {
@@ -434,6 +493,26 @@ export function AssetOperationsPage() {
 
   const pendingCount = operations.filter((o) => o.status === 'Pending Approval').length
   const draftCount = operations.filter((o) => o.status === 'Draft').length
+
+  const reviewAsset = reviewOp ? assets.find((a) => a.id === reviewOp.assetId) : undefined
+  const reviewFinalStatus = reviewOp
+    ? (reviewOp.resultingAssetStatus ??
+      (reviewOp.status === 'Completed' && reviewAsset
+        ? reviewAsset.status
+        : defaultResultStatus(reviewOp.type)))
+    : ''
+  const reviewLastDecisionAt = reviewOp?.approvers
+    .filter((ap) => ap.decidedAt)
+    .sort((a, b) => new Date(a.decidedAt!).getTime() - new Date(b.decidedAt!).getTime())
+    .at(-1)?.decidedAt
+  const reviewCompletedAt =
+    reviewOp?.completedAt ?? (reviewOp?.status === 'Completed' ? reviewLastDecisionAt : undefined)
+  const reviewDuration =
+    reviewOp && reviewCompletedAt ? durationBetween(reviewOp.createdAt, reviewCompletedAt) : null
+  const reviewExecutedBy =
+    reviewOp?.executedByName ??
+    reviewOp?.approvers.find((ap) => ap.status === 'Approved')?.staffName ??
+    'System'
 
   if (workspaceOpen) {
     const isDispose = opType === 'Dispose'
@@ -792,20 +871,7 @@ export function AssetOperationsPage() {
                 </td>
                 <td className="whitespace-nowrap px-3 py-2.5 text-muted">{op.requestedByName}</td>
                 <td className="whitespace-nowrap px-3 py-2.5">
-                  <span
-                    className={cn(
-                      'rounded-full px-2 py-0.5 text-[10.5px] font-semibold',
-                      op.status === 'Draft'
-                        ? 'bg-slate-500/15 text-slate-600 dark:text-slate-300'
-                        : op.status === 'Completed'
-                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                          : op.status === 'Rejected'
-                            ? 'bg-red-500/15 text-red-600'
-                            : 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
-                    )}
-                  >
-                    {op.status}
-                  </span>
+                  <span className={operationStatusClass(op.status)}>{op.status}</span>
                 </td>
                 <td className="whitespace-nowrap px-3 py-2.5 text-right">
                   {op.status === 'Draft' && editable ? (
@@ -823,7 +889,7 @@ export function AssetOperationsPage() {
                       onClick={() => setReviewOp(op)}
                       className="rounded-md bg-surface-2 px-2.5 py-1 text-[11px] font-semibold text-brand hover:bg-brand/10"
                     >
-                      Review
+                      {op.status === 'Pending Approval' ? 'Review' : 'Details'}
                     </button>
                   )}
                 </td>
@@ -1030,60 +1096,218 @@ export function AssetOperationsPage() {
         : null}
 
       {/* Review Modal */}
-      {reviewOp ? (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto p-4">
-          <button
-            type="button"
-            aria-label="Close review"
-            onClick={() => setReviewOp(null)}
-            className="fixed inset-0 bg-[#020617]/60 backdrop-blur-sm"
-          />
-          <div className="animate-pop relative my-auto max-h-[85vh] w-full max-w-[540px] overflow-y-auto rounded-[16px] border border-line bg-surface p-5 shadow-[var(--shadow-lg)]">
-            <div className="flex items-center justify-between border-b border-line pb-3">
-              <div>
+      {reviewOp
+        ? createPortal(
+            <div className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto p-4">
+              <button
+                type="button"
+                aria-label="Close review"
+                onClick={() => setReviewOp(null)}
+                className="fixed inset-0 bg-[#020617]/60 backdrop-blur-sm"
+              />
+          <div className="animate-pop relative my-auto max-h-[88vh] w-full max-w-[720px] overflow-y-auto rounded-[16px] border border-line bg-surface p-5 shadow-[var(--shadow-lg)]">
+            <div className="flex items-start justify-between gap-3 border-b border-line pb-3">
+              <div className="min-w-0">
                 <p className="font-mono text-[11px] font-semibold text-brand">{reviewOp.operationNo}</p>
                 <h3 className="text-[15px] font-bold text-ink">
                   {reviewOp.type} · {reviewOp.assetName}
                 </h3>
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10.5px] text-faint">
+                  <span className={operationStatusClass(reviewOp.status)}>{reviewOp.status}</span>
+                  <span className="inline-flex items-center gap-1">
+                    <Clock className="size-3" />
+                    Created {formatStamp(reviewOp.createdAt)}
+                  </span>
+                  {reviewCompletedAt ? (
+                    <span>· Completed {formatStamp(reviewCompletedAt)}</span>
+                  ) : null}
+                  {reviewDuration ? (
+                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                      · {reviewDuration} from creation to completion
+                    </span>
+                  ) : null}
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => setReviewOp(null)}
-                className="grid size-7 place-items-center rounded-lg text-faint hover:bg-surface-3"
+                className="grid size-7 shrink-0 place-items-center rounded-lg text-faint hover:bg-surface-3"
               >
                 <X className="size-4" />
               </button>
             </div>
 
-            <div className="mt-3 space-y-3 text-[12px]">
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <section className="rounded-[10px] border border-line bg-surface-2 p-3">
+                <p className="mb-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-faint">
+                  Asset &amp; Request
+                </p>
+                <dl>
+                  <DetailRow label="Asset">
+                    {reviewAsset ? `${reviewAsset.assetId} · ${reviewAsset.name}` : reviewOp.assetName}
+                  </DetailRow>
+                  <DetailRow label="Operation">
+                    {reviewOp.type}
+                    {reviewOp.title ? ` — ${reviewOp.title}` : ''}
+                  </DetailRow>
+                  <DetailRow label="Requested by">{reviewOp.requestedByName}</DetailRow>
+                  <DetailRow label="Requested">{formatDay(reviewOp.requestedDate)}</DetailRow>
+                  <DetailRow label="Effective">{formatDay(reviewOp.effectiveDate)}</DetailRow>
+                  <DetailRow label="Final status">{reviewFinalStatus}</DetailRow>
+                  {reviewAsset && reviewOp.status === 'Completed' ? (
+                    <DetailRow label="Status now">{reviewAsset.status}</DetailRow>
+                  ) : null}
+                </dl>
+              </section>
+
+              <section className="rounded-[10px] border border-line bg-surface-2 p-3">
+                <p className="mb-1.5 flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.08em] text-faint">
+                  <MapPin className="size-3" /> Locations
+                </p>
+                <dl>
+                  <DetailRow label="From">{reviewOp.fromLocationPath ?? '—'}</DetailRow>
+                  <DetailRow label={reviewOp.type === 'Dispose' ? 'Disposal at' : 'To'}>
+                    {reviewOp.toLocationPath ?? reviewOp.disposalMethod ?? '—'}
+                  </DetailRow>
+                  <DetailRow label="To section">{reviewOp.toSectionName || '—'}</DetailRow>
+                  {reviewOp.swapReplacementAssetName ? (
+                    <DetailRow label="Replacement">{reviewOp.swapReplacementAssetName}</DetailRow>
+                  ) : null}
+                  {reviewAsset && reviewOp.status === 'Completed' ? (
+                    <DetailRow label="Location now">{reviewAsset.locationPath}</DetailRow>
+                  ) : null}
+                </dl>
+              </section>
+            </div>
+
+            <div className="mt-3 rounded-[10px] border border-line bg-surface-2 p-3 text-[11.5px]">
               <p className="text-muted">
                 <b className="text-ink">Reason:</b> {reviewOp.reason}
               </p>
-              {reviewOp.toSectionName ? (
-                <p className="text-muted">
-                  <b className="text-ink">To section:</b> {reviewOp.toSectionName}
+              {reviewOp.remarks && reviewOp.remarks !== reviewOp.reason ? (
+                <p className="mt-1 text-muted">
+                  <b className="text-ink">Remarks:</b> {reviewOp.remarks}
                 </p>
               ) : null}
-              {reviewOp.resultingAssetStatus || reviewOp.status === 'Pending Approval' ? (
-                <p className="text-muted">
-                  <b className="text-ink">Asset status after approval:</b>{' '}
-                  {reviewOp.resultingAssetStatus ?? defaultResultStatus(reviewOp.type)}
+              {reviewOp.notes ? (
+                <p className="mt-1 text-muted">
+                  <b className="text-ink">Notes:</b> {reviewOp.notes}
                 </p>
               ) : null}
-              <div className="rounded-[10px] border border-line bg-surface-2 p-3">
-                <p className="mb-1.5 font-semibold text-ink">Approval Chain</p>
-                {reviewOp.approvers.map((ap) => (
-                  <div key={ap.stepOrder} className="flex items-center justify-between py-1">
-                    <span>
-                      Step {ap.stepOrder}: <b>{ap.staffName}</b> ({ap.role})
-                    </span>
-                    <span className="font-semibold text-brand">{ap.status}</span>
-                  </div>
-                ))}
+              <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[10.5px] text-muted">
+                <span>
+                  <b className="text-ink">Approval mode:</b> {reviewOp.approvalMode}
+                </span>
+                {reviewOp.disposalMethod ? (
+                  <span>
+                    <b className="text-ink">Disposal method:</b> {reviewOp.disposalMethod}
+                  </span>
+                ) : null}
               </div>
             </div>
 
-            <div className="mt-5 flex flex-wrap justify-end gap-2 border-t border-line pt-3">
+            {reviewOp.buyoffChecklist?.length ? (
+              <div className="mt-3 rounded-[10px] border border-line bg-surface-2 p-3">
+                <p className="mb-1.5 text-[11.5px] font-semibold text-ink">Buy-off Checklist</p>
+                <ul className="space-y-1">
+                  {reviewOp.buyoffChecklist.map((check) => (
+                    <li key={check.item} className="flex items-start gap-1.5 text-[11.5px]">
+                      {check.passed ? (
+                        <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-emerald-600" />
+                      ) : (
+                        <XCircle className="mt-0.5 size-3.5 shrink-0 text-red-500" />
+                      )}
+                      <span className="text-ink">{check.item}</span>
+                      {!check.passed && check.remark ? (
+                        <span className="text-muted">— {check.remark}</span>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+
+            <div className="mt-3 rounded-[10px] border border-line bg-surface-2 p-3">
+              <p className="mb-2 flex items-center gap-1.5 text-[11.5px] font-semibold text-ink">
+                <Clock className="size-3.5 text-brand" /> Operation Timeline
+              </p>
+              <ol className="ml-1 space-y-3 border-l border-line pl-4">
+                <li className="relative">
+                  <span className="absolute -left-[21px] top-1 size-2.5 rounded-full border-2 border-surface bg-brand" />
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                    <p className="text-[11.5px] font-semibold text-ink">Operation created</p>
+                    <p className="font-mono text-[10px] text-faint">{formatStamp(reviewOp.createdAt)}</p>
+                  </div>
+                  <p className="text-[10.5px] text-muted">
+                    Requested by {reviewOp.requestedByName} · {reviewOp.type} request raised
+                  </p>
+                </li>
+
+                {[...reviewOp.approvers]
+                  .sort((a, b) => a.stepOrder - b.stepOrder)
+                  .map((ap) => (
+                    <li key={ap.stepOrder} className="relative">
+                      <span
+                        className={cn(
+                          'absolute -left-[21px] top-1 size-2.5 rounded-full border-2 border-surface',
+                          ap.status === 'Approved'
+                            ? 'bg-emerald-500'
+                            : ap.status === 'Rejected'
+                              ? 'bg-red-500'
+                              : 'bg-amber-500',
+                        )}
+                      />
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                        <p className="text-[11.5px] font-semibold text-ink">
+                          Approval step {ap.stepOrder} · {ap.staffName}
+                        </p>
+                        <p className="font-mono text-[10px] text-faint">
+                          {ap.decidedAt ? formatStamp(ap.decidedAt) : 'Awaiting decision'}
+                        </p>
+                      </div>
+                      <p className="text-[10.5px] text-muted">
+                        {ap.role} ·{' '}
+                        <span
+                          className={cn(
+                            'font-semibold',
+                            ap.status === 'Approved'
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : ap.status === 'Rejected'
+                                ? 'text-red-600'
+                                : 'text-amber-600 dark:text-amber-400',
+                          )}
+                        >
+                          {ap.status}
+                        </span>
+                      </p>
+                      {ap.comment ? (
+                        <p className="mt-1 rounded-md bg-surface px-2 py-1 text-[10.5px] text-muted">
+                          “{ap.comment}”
+                        </p>
+                      ) : null}
+                    </li>
+                  ))}
+
+                {reviewOp.status === 'Completed' ? (
+                  <li className="relative">
+                    <span className="absolute -left-[21px] top-1 size-2.5 rounded-full border-2 border-surface bg-emerald-600" />
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                      <p className="text-[11.5px] font-semibold text-ink">
+                        Operation completed · Location Registry synced
+                      </p>
+                      <p className="font-mono text-[10px] text-faint">
+                        {formatStamp(reviewCompletedAt)}
+                      </p>
+                    </div>
+                    <p className="text-[10.5px] text-muted">
+                      Applied by {reviewExecutedBy} · asset status set to {reviewFinalStatus}
+                    </p>
+                  </li>
+                ) : null}
+              </ol>
+            </div>
+
+            <div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-line pt-3">
               {approvable && reviewOp.status === 'Pending Approval' ? (
                 <>
                   <button
@@ -1103,11 +1327,21 @@ export function AssetOperationsPage() {
                     Approve
                   </button>
                 </>
-              ) : null}
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setReviewOp(null)}
+                  className="h-9 rounded-[10px] border border-line px-4 text-[12.5px] font-semibold text-muted hover:bg-surface-2"
+                >
+                  Close
+                </button>
+              )}
             </div>
           </div>
-        </div>
-      ) : null}
+        </div>,
+        document.body,
+      )
+      : null}
 
       <ReauthModal
         open={Boolean(reauthAction)}
