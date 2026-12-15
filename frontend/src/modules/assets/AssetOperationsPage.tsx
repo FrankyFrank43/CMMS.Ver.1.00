@@ -4,8 +4,10 @@ import {
   Camera,
   CheckCircle2,
   ChevronDown,
+  Pencil,
   Plus,
   QrCode,
+  Save,
   Search,
   ShieldCheck,
   Trash2,
@@ -19,8 +21,10 @@ import { ROLE_BY_KEY, SELF_STAFF_ID } from '@/modules/shared/workspace-data'
 import { ReauthModal } from '@/modules/locations/ReauthModal'
 import {
   useAssetStore,
+  type Asset,
   type AssetOperation,
   type OperationApprover,
+  type OperationStatus,
   type OperationType,
 } from '@/store/assetStore'
 import { getLocationPathString, useLocationStore, type LocationNode } from '@/store/locationStore'
@@ -37,6 +41,8 @@ interface WorkspaceRow {
   possession: string
   status: string
   notes: string
+  /** Set when the row was loaded from a saved draft, so Save/Submit updates it. */
+  draftOpId?: string
 }
 
 /**
@@ -65,9 +71,32 @@ function getActiveSectionsUnder(locationId: string, locations: LocationNode[]): 
   return sections.sort((a, b) => a.name.localeCompare(b.name))
 }
 
+/**
+ * Nearest Zone/Area ancestor of a location — used as the "current section"
+ * when disposing an asset, where no destination needs to be chosen.
+ */
+function getSectionForLocation(
+  locationId: string,
+  locations: LocationNode[],
+): LocationNode | undefined {
+  const byId = new Map(locations.map((l) => [l.id, l]))
+  let current = byId.get(locationId)
+  while (current) {
+    if (current.level === 'Zone' || current.level === 'Area') return current
+    current = current.parentId ? byId.get(current.parentId) : undefined
+  }
+  return undefined
+}
+
 export function AssetOperationsPage() {
-  const { assets, operations, addOperation, decideOperationStep, executeOperation } =
-    useAssetStore()
+  const {
+    assets,
+    operations,
+    addOperations,
+    updateOperation,
+    decideOperationStep,
+    executeOperation,
+  } = useAssetStore()
   const { locations } = useLocationStore()
   const { state: workspace, update: updateWorkspace } = useWorkspace()
   const { profile } = useAuth()
@@ -98,7 +127,7 @@ export function AssetOperationsPage() {
   const [workspaceOpen, setWorkspaceOpen] = useState(false)
   const [wsRows, setWsRows] = useState<WorkspaceRow[]>([])
   const [wsSearch, setWsSearch] = useState('')
-  const [createdAtLabel] = useState(() => new Date().toLocaleString())
+  const [createdAtLabel, setCreatedAtLabel] = useState(() => new Date().toLocaleString())
 
   const autoApprovers: OperationApprover[] = useMemo(() => {
     const requester =
@@ -143,6 +172,69 @@ export function AssetOperationsPage() {
     setWorkspaceOpen(true)
   }
 
+  function resetWorkspaceState() {
+    setWsRows([])
+    setWsSearch('')
+    setOpType('')
+    setOpTitle('')
+    setOpRemarks('')
+    setOpLocationId('')
+    setOpSection('')
+    setLocDropdownOpen(false)
+    setLocSearch('')
+    setSecDropdownOpen(false)
+    setSecSearch('')
+    setCreatedAtLabel(new Date().toLocaleString())
+  }
+
+  function handleOpenNewOperation() {
+    resetWorkspaceState()
+    setNewOpen(true)
+  }
+
+  function handleCloseWorkspace() {
+    resetWorkspaceState()
+    setWorkspaceOpen(false)
+  }
+
+  function buildOperationPayload(
+    row: WorkspaceRow,
+    target: Asset,
+    status: OperationStatus,
+    approvers: OperationApprover[],
+  ): Omit<AssetOperation, 'id' | 'operationNo' | 'createdAt'> {
+    if (!opType) throw new Error('Operation type is required')
+    const isDispose = opType === 'Dispose'
+    const section = isDispose
+      ? getSectionForLocation(target.locationId, locations)
+      : locations.find((l) => l.id === row.toSectionId)
+    const toLocationId = isDispose ? target.locationId : row.toLocationId
+    return {
+      type: opType,
+      title: opTitle,
+      remarks: opRemarks,
+      notes: row.notes,
+      assetId: target.id,
+      assetName: target.name,
+      fromLocationId: target.locationId,
+      fromLocationPath: target.locationPath,
+      toLocationId,
+      toLocationPath: isDispose
+        ? target.locationPath
+        : getLocationPathString(toLocationId, locations),
+      toSectionId: section?.id,
+      toSectionName: section?.name,
+      requestedDate: new Date().toISOString().slice(0, 10),
+      effectiveDate: new Date().toISOString().slice(0, 10),
+      reason: `${opTitle}${row.notes ? ` — ${row.notes}` : opRemarks ? ` — ${opRemarks}` : ''}`,
+      requestedById: SELF_STAFF_ID,
+      requestedByName: profile?.full_name ?? 'System User',
+      approvalMode: 'Auto (Staff Hierarchy)',
+      approvers,
+      status,
+    }
+  }
+
   function handleAddAssetToWorkspace(assetId: string) {
     const asset = assets.find((a) => a.id === assetId)
     if (!asset) return
@@ -150,19 +242,76 @@ export function AssetOperationsPage() {
       toast.info(`${asset.assetId} is already in the listing.`)
       return
     }
+    const currentSection = getSectionForLocation(asset.locationId, locations)
     setWsRows((prev) => [
       ...prev,
       {
         assetId: asset.id,
         assetCode: asset.assetId,
         assetName: asset.name,
-        toLocationId: opLocationId || locations[0]?.id || '',
-        toSectionId: '',
+        toLocationId:
+          opType === 'Dispose' ? asset.locationId : opLocationId || locations[0]?.id || '',
+        toSectionId: opType === 'Dispose' ? (currentSection?.id ?? '') : '',
         possession: workspace.staff[0]?.name ?? 'Unassigned',
         status: 'ACTIVE',
         notes: '',
       },
     ])
+  }
+
+  function handleResumeDraft(op: AssetOperation) {
+    const asset = assets.find((a) => a.id === op.assetId)
+    if (!asset) {
+      toast.error('The asset for this draft no longer exists.')
+      return
+    }
+    resetWorkspaceState()
+    setReviewOp(null)
+    setNewOpen(false)
+    setOpType(op.type)
+    setOpTitle(op.title ?? op.reason)
+    setOpRemarks(op.remarks ?? '')
+    setOpLocationId(op.fromLocationId ?? asset.locationId)
+    setOpSection(op.toSectionName ?? '')
+    setCreatedAtLabel(new Date(op.createdAt).toLocaleString())
+    setWsRows([
+      {
+        assetId: asset.id,
+        assetCode: asset.assetId,
+        assetName: asset.name,
+        toLocationId: op.toLocationId ?? asset.locationId,
+        toSectionId: op.toSectionId ?? '',
+        possession: workspace.staff[0]?.name ?? 'Unassigned',
+        status: 'ACTIVE',
+        notes: op.notes ?? '',
+        draftOpId: op.id,
+      },
+    ])
+    setWorkspaceOpen(true)
+  }
+
+  function handleSaveDraft() {
+    if (!opType || !opTitle.trim()) {
+      toast.error('Choose a Type and enter a Title before saving.')
+      return
+    }
+    if (wsRows.length === 0) {
+      toast.error('Add at least one asset to save this draft.')
+      return
+    }
+    let saved = 0
+    const newPayloads: Array<Omit<AssetOperation, 'id' | 'operationNo' | 'createdAt'>> = []
+    for (const row of wsRows) {
+      const target = assets.find((a) => a.id === row.assetId)
+      if (!target) continue
+      const payload = buildOperationPayload(row, target, 'Draft', [])
+      if (row.draftOpId) updateOperation(row.draftOpId, payload)
+      else newPayloads.push(payload)
+      saved += 1
+    }
+    addOperations(newPayloads)
+    toast.success(`Saved ${saved} draft operation${saved === 1 ? '' : 's'} — continue any time.`)
+    handleCloseWorkspace()
   }
 
   function handleSubmitWorkspace() {
@@ -182,42 +331,39 @@ export function AssetOperationsPage() {
         return
       }
     }
+    let submitted = 0
+    const newPayloads: Array<Omit<AssetOperation, 'id' | 'operationNo' | 'createdAt'>> = []
+    const newAssetNames: string[] = []
     for (const row of wsRows) {
       const target = assets.find((a) => a.id === row.assetId)
       if (!target) continue
-      const section = locations.find((l) => l.id === row.toSectionId)
-      const created = addOperation({
-        type: opType,
-        assetId: target.id,
-        assetName: target.name,
-        fromLocationId: target.locationId,
-        fromLocationPath: target.locationPath,
-        toLocationId: row.toLocationId,
-        toLocationPath: getLocationPathString(row.toLocationId, locations),
-        toSectionId: section?.id,
-        toSectionName: section?.name,
-        requestedDate: new Date().toISOString().slice(0, 10),
-        effectiveDate: new Date().toISOString().slice(0, 10),
-        reason: `${opTitle}${row.notes ? ` — ${row.notes}` : opRemarks ? ` — ${opRemarks}` : ''}`,
-        requestedById: SELF_STAFF_ID,
-        requestedByName: profile?.full_name ?? 'System User',
-        approvalMode: 'Auto (Staff Hierarchy)',
-        approvers: autoApprovers,
-        status: 'Pending Approval',
-      })
+      const payload = buildOperationPayload(row, target, 'Pending Approval', autoApprovers)
+      if (row.draftOpId) {
+        const operationNo = operations.find((o) => o.id === row.draftOpId)?.operationNo ?? 'Operation'
+        updateOperation(row.draftOpId, payload)
+        pushNotification({
+          title: `New ${opType} Operation`,
+          message: `${operationNo} for ${target.name} submitted for approval.`,
+          tone: 'info',
+          link: '/assets/operations',
+        })
+      } else {
+        newPayloads.push(payload)
+        newAssetNames.push(target.name)
+      }
+      submitted += 1
+    }
+    const created = addOperations(newPayloads)
+    created.forEach((op, index) =>
       pushNotification({
-        title: `New ${created.type} Operation`,
-        message: `${created.operationNo} for ${created.assetName} submitted for approval.`,
+        title: `New ${op.type} Operation`,
+        message: `${op.operationNo} for ${newAssetNames[index]} submitted for approval.`,
         tone: 'info',
         link: '/assets/operations',
-      })
-    }
-    toast.success(`Submitted ${wsRows.length} ${opType} operation(s)`)
-    setWorkspaceOpen(false)
-    setWsRows([])
-    setOpType('')
-    setOpTitle('')
-    setOpRemarks('')
+      }),
+    )
+    toast.success(`Submitted ${submitted} ${opType} operation${submitted === 1 ? '' : 's'}`)
+    handleCloseWorkspace()
   }
 
   function handleConfirmedReauth(reauthReason: string) {
@@ -274,8 +420,10 @@ export function AssetOperationsPage() {
   }
 
   const pendingCount = operations.filter((o) => o.status === 'Pending Approval').length
+  const draftCount = operations.filter((o) => o.status === 'Draft').length
 
   if (workspaceOpen) {
+    const isDispose = opType === 'Dispose'
     const locName = locations.find((l) => l.id === opLocationId)?.name || 'No location'
     const filteredRows = wsRows.filter(
       (r) =>
@@ -389,8 +537,8 @@ export function AssetOperationsPage() {
                 <tr className="bg-brand text-[11px] font-semibold text-white">
                   <th className="px-3 py-2">#</th>
                   <th className="px-3 py-2">Asset</th>
-                  <th className="px-3 py-2">To Location</th>
-                  <th className="px-3 py-2">To Section</th>
+                  <th className="px-3 py-2">{isDispose ? 'Current Location' : 'To Location'}</th>
+                  <th className="px-3 py-2">{isDispose ? 'Current Section' : 'To Section'}</th>
                   <th className="px-3 py-2">Possession</th>
                   <th className="px-3 py-2">Status</th>
                   <th className="px-3 py-2">Notes</th>
@@ -407,6 +555,10 @@ export function AssetOperationsPage() {
                 ) : (
                   filteredRows.map((row, idx) => {
                     const sectionOptions = getActiveSectionsUnder(row.toLocationId, locations)
+                    const rowAsset = assets.find((a) => a.id === row.assetId)
+                    const currentSection = isDispose
+                      ? getSectionForLocation(rowAsset?.locationId ?? '', locations)
+                      : undefined
                     return (
                       <tr key={row.assetId}>
                         <td className="px-3 py-2">{idx + 1}</td>
@@ -415,54 +567,71 @@ export function AssetOperationsPage() {
                           <p className="font-mono text-[10.5px] text-muted">{row.assetCode}</p>
                         </td>
                         <td className="px-3 py-2">
-                          <select
-                            value={row.toLocationId}
-                            onChange={(e) =>
-                              setWsRows((prev) =>
-                                prev.map((r) =>
-                                  r.assetId === row.assetId
-                                    ? { ...r, toLocationId: e.target.value, toSectionId: '' }
-                                    : r,
-                                ),
-                              )
-                            }
-                            className="h-8 w-56 max-w-[240px] rounded-md border border-line bg-surface-2 px-2 text-[11.5px]"
-                          >
-                            {locations.map((l) => (
-                              <option key={l.id} value={l.id}>
-                                {l.locationCode} · {l.name}
-                              </option>
-                            ))}
-                          </select>
+                          {isDispose ? (
+                            <p
+                              title={rowAsset?.locationPath}
+                              className="max-w-[240px] truncate text-[11.5px] text-muted"
+                            >
+                              {rowAsset?.locationPath ?? '—'}
+                            </p>
+                          ) : (
+                            <select
+                              value={row.toLocationId}
+                              onChange={(e) =>
+                                setWsRows((prev) =>
+                                  prev.map((r) =>
+                                    r.assetId === row.assetId
+                                      ? { ...r, toLocationId: e.target.value, toSectionId: '' }
+                                      : r,
+                                  ),
+                                )
+                              }
+                              className="h-8 w-56 max-w-[240px] rounded-md border border-line bg-surface-2 px-2 text-[11.5px]"
+                            >
+                              {locations.map((l) => (
+                                <option key={l.id} value={l.id}>
+                                  {l.locationCode} · {l.name}
+                                </option>
+                              ))}
+                            </select>
+                          )}
                         </td>
                         <td className="px-3 py-2">
-                          <select
-                            value={row.toSectionId}
-                            onChange={(e) =>
-                              setWsRows((prev) =>
-                                prev.map((r) =>
-                                  r.assetId === row.assetId ? { ...r, toSectionId: e.target.value } : r,
-                                ),
-                              )
-                            }
-                            disabled={sectionOptions.length === 0}
-                            title={
-                              sectionOptions.find((s) => s.id === row.toSectionId)?.name ??
-                              (sectionOptions.length
-                                ? 'Select an active section under this location'
-                                : 'No active sections under this location')
-                            }
-                            className="h-8 w-44 rounded-md border border-line bg-surface-2 px-2 text-[11.5px] disabled:cursor-not-allowed disabled:opacity-60"
-                          >
-                            <option value="">
-                              {sectionOptions.length ? 'Select section…' : 'No active sections'}
-                            </option>
-                            {sectionOptions.map((section) => (
-                              <option key={section.id} value={section.id}>
-                                {section.name} ({section.level})
+                          {isDispose ? (
+                            <span className="text-[11.5px] text-muted">
+                              {currentSection?.name ?? 'No section'}
+                            </span>
+                          ) : (
+                            <select
+                              value={row.toSectionId}
+                              onChange={(e) =>
+                                setWsRows((prev) =>
+                                  prev.map((r) =>
+                                    r.assetId === row.assetId
+                                      ? { ...r, toSectionId: e.target.value }
+                                      : r,
+                                  ),
+                                )
+                              }
+                              disabled={sectionOptions.length === 0}
+                              title={
+                                sectionOptions.find((s) => s.id === row.toSectionId)?.name ??
+                                (sectionOptions.length
+                                  ? 'Select an active section under this location'
+                                  : 'No active sections under this location')
+                              }
+                              className="h-8 w-44 rounded-md border border-line bg-surface-2 px-2 text-[11.5px] disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                              <option value="">
+                                {sectionOptions.length ? 'Select section…' : 'No active sections'}
                               </option>
-                            ))}
-                          </select>
+                              {sectionOptions.map((section) => (
+                                <option key={section.id} value={section.id}>
+                                  {section.name} ({section.level})
+                                </option>
+                              ))}
+                            </select>
+                          )}
                         </td>
                         <td className="px-3 py-2 text-muted">{row.possession}</td>
                         <td className="px-3 py-2">
@@ -503,13 +672,21 @@ export function AssetOperationsPage() {
             </table>
           </div>
 
-          <div className="mt-4 flex justify-end gap-2">
+          <div className="mt-4 flex flex-wrap justify-end gap-2">
             <button
               type="button"
-              onClick={() => setWorkspaceOpen(false)}
+              onClick={handleCloseWorkspace}
               className="h-9 rounded-[10px] border border-line px-4 text-[12.5px] font-semibold text-muted"
             >
               Back
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveDraft}
+              className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-brand/40 px-4 text-[12.5px] font-semibold text-brand hover:bg-brand/10"
+            >
+              <Save className="size-3.5" />
+              Save Draft
             </button>
             <button
               type="button"
@@ -528,6 +705,9 @@ export function AssetOperationsPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-line bg-surface p-3">
         <div className="flex flex-wrap gap-3 text-[12px]">
+          <span className="rounded-lg bg-slate-500/15 px-2.5 py-1 font-semibold text-slate-600 dark:text-slate-300">
+            {draftCount} Draft
+          </span>
           <span className="rounded-lg bg-amber-500/15 px-2.5 py-1 font-semibold text-amber-700 dark:text-amber-300">
             {pendingCount} Pending Approval
           </span>
@@ -539,7 +719,7 @@ export function AssetOperationsPage() {
         {editable ? (
           <button
             type="button"
-            onClick={() => setNewOpen(true)}
+            onClick={handleOpenNewOperation}
             className="inline-flex h-8 items-center gap-1.5 rounded-[9px] bg-brand px-3 text-[12px] font-semibold text-white shadow-sm hover:opacity-95"
           >
             <Plus className="size-3.5" />
@@ -577,24 +757,37 @@ export function AssetOperationsPage() {
                   <span
                     className={cn(
                       'rounded-full px-2 py-0.5 text-[10.5px] font-semibold',
-                      op.status === 'Completed'
-                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                        : op.status === 'Rejected'
-                          ? 'bg-red-500/15 text-red-600'
-                          : 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+                      op.status === 'Draft'
+                        ? 'bg-slate-500/15 text-slate-600 dark:text-slate-300'
+                        : op.status === 'Completed'
+                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                          : op.status === 'Rejected'
+                            ? 'bg-red-500/15 text-red-600'
+                            : 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
                     )}
                   >
                     {op.status}
                   </span>
                 </td>
                 <td className="whitespace-nowrap px-3 py-2.5 text-right">
-                  <button
-                    type="button"
-                    onClick={() => setReviewOp(op)}
-                    className="rounded-md bg-surface-2 px-2.5 py-1 text-[11px] font-semibold text-brand hover:bg-brand/10"
-                  >
-                    Review
-                  </button>
+                  {op.status === 'Draft' && editable ? (
+                    <button
+                      type="button"
+                      onClick={() => handleResumeDraft(op)}
+                      className="inline-flex items-center gap-1 rounded-md bg-brand/10 px-2.5 py-1 text-[11px] font-semibold text-brand hover:bg-brand/20"
+                    >
+                      <Pencil className="size-3" />
+                      Continue
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setReviewOp(op)}
+                      className="rounded-md bg-surface-2 px-2.5 py-1 text-[11px] font-semibold text-brand hover:bg-brand/10"
+                    >
+                      Review
+                    </button>
+                  )}
                 </td>
               </tr>
             ))}

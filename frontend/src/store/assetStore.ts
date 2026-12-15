@@ -116,6 +116,9 @@ export interface AssetOperation {
   id: string
   operationNo: string
   type: OperationType
+  title?: string
+  remarks?: string
+  notes?: string
   assetId: string
   assetName: string
   swapReplacementAssetId?: string
@@ -593,6 +596,10 @@ interface AssetContextValue {
   addAsset: (asset: Omit<Asset, 'id' | 'lastUpdatedAt'>) => Asset
   updateAsset: (id: string, patch: Partial<Asset>) => void
   addOperation: (op: Omit<AssetOperation, 'id' | 'operationNo' | 'createdAt'>) => AssetOperation
+  addOperations: (
+    ops: Array<Omit<AssetOperation, 'id' | 'operationNo' | 'createdAt'>>,
+  ) => AssetOperation[]
+  updateOperation: (id: string, patch: Partial<AssetOperation>) => void
   decideOperationStep: (
     opId: string,
     stepOrder: number,
@@ -652,20 +659,36 @@ export function AssetProvider({ children }: { children: ReactNode }) {
     )
   }, [])
 
-  const addOperation = useCallback(
-    (input: Omit<AssetOperation, 'id' | 'operationNo' | 'createdAt'>): AssetOperation => {
-      const num = operations.length + 1
-      const created: AssetOperation = {
+  const addOperations = useCallback(
+    (
+      inputs: Array<Omit<AssetOperation, 'id' | 'operationNo' | 'createdAt'>>,
+    ): AssetOperation[] => {
+      const maxExisting = operations.reduce((max, op) => {
+        const match = /(\d+)$/.exec(op.operationNo)
+        return match ? Math.max(max, Number(match[1])) : max
+      }, 0)
+      const stamp = Date.now()
+      const created: AssetOperation[] = inputs.map((input, index) => ({
         ...input,
-        id: `aop-${Date.now()}`,
-        operationNo: `AOP-2026-${String(num).padStart(4, '0')}`,
-        createdAt: new Date().toISOString(),
-      }
-      setOperations((prev) => [created, ...prev])
+        id: `aop-${stamp}-${index}`,
+        operationNo: `AOP-2026-${String(maxExisting + index + 1).padStart(4, '0')}`,
+        createdAt: new Date(stamp).toISOString(),
+      }))
+      setOperations((prev) => [...created, ...prev])
       return created
     },
-    [operations.length],
+    [operations],
   )
+
+  const addOperation = useCallback(
+    (input: Omit<AssetOperation, 'id' | 'operationNo' | 'createdAt'>): AssetOperation =>
+      addOperations([input])[0],
+    [addOperations],
+  )
+
+  const updateOperation = useCallback((id: string, patch: Partial<AssetOperation>) => {
+    setOperations((prev) => prev.map((op) => (op.id === id ? { ...op, ...patch } : op)))
+  }, [])
 
   const decideOperationStep = useCallback(
     (opId: string, stepOrder: number, decision: 'Approved' | 'Rejected', comment?: string) => {
@@ -873,10 +896,22 @@ export function AssetProvider({ children }: { children: ReactNode }) {
       addAsset,
       updateAsset,
       addOperation,
+      addOperations,
+      updateOperation,
       decideOperationStep,
       executeOperation,
     }),
-    [assets, operations, addAsset, updateAsset, addOperation, decideOperationStep, executeOperation],
+    [
+      assets,
+      operations,
+      addAsset,
+      updateAsset,
+      addOperation,
+      addOperations,
+      updateOperation,
+      decideOperationStep,
+      executeOperation,
+    ],
   )
 
   return createElement(AssetContext.Provider, { value }, children)
