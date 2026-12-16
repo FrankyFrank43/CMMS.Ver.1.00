@@ -4,6 +4,7 @@ import { AppShell } from '@/layout/AppShell'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { useAuth } from '@/features/auth/auth-context'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
+import { WorkRequestPage } from '@/modules/work-request/WorkRequestPage'
 import { ModulePlaceholder } from '@/features/placeholder/ModulePlaceholder'
 import { MasterSettingsLayout } from '@/modules/master-settings/MasterSettingsLayout'
 import { MasterDataPage } from '@/modules/master-settings/MasterDataPage'
@@ -80,7 +81,7 @@ function NotFound() {
 export default function App() {
   const modules = MODULES.filter(
     (module) =>
-      !['dashboard', 'administration', 'master-settings', 'location', 'assets'].includes(
+      !['dashboard', 'administration', 'master-settings', 'location', 'assets', 'work-request'].includes(
         module.id,
       ),
   )
@@ -99,6 +100,7 @@ export default function App() {
         }
       >
         <Route index element={<DashboardPage />} />
+        <Route path="/work-request" element={<WorkRequestPage />} />
 
         <Route path="/master-settings" element={<MasterSettingsLayout />}>
           <Route index element={<Navigate to="/master-settings/master-data" replace />} />

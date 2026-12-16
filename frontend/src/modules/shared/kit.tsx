@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Search, TriangleAlert, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Pill, type PillTone } from '@/components/ui'
@@ -30,8 +31,8 @@ export function Modal({
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto px-4 py-6">
+  return createPortal(
+    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
       <button
         type="button"
         aria-label="Close dialog"
@@ -43,11 +44,11 @@ export function Modal({
         aria-modal="true"
         aria-label={title}
         className={cn(
-          'animate-pop relative my-auto w-full rounded-[16px] border border-line bg-surface shadow-[var(--shadow-lg)]',
+          'animate-pop relative flex max-h-[calc(100vh-2rem)] w-full flex-col overflow-hidden rounded-[16px] border border-line bg-surface shadow-[var(--shadow-lg)]',
           wide ? 'max-w-[780px]' : 'max-w-[520px]',
         )}
       >
-        <div className="flex items-start gap-3 border-b border-line px-5 py-4">
+        <div className="flex shrink-0 items-start gap-3 border-b border-line px-5 py-4">
           {icon ? (
             <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-brand-soft text-brand">
               {icon}
@@ -66,14 +67,15 @@ export function Modal({
             <X className="size-4" />
           </button>
         </div>
-        <div className="max-h-[calc(100vh-220px)] overflow-y-auto px-5 py-4">{children}</div>
+        <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
         {footer ? (
-          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-5 py-3">
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line px-5 py-3">
             {footer}
           </div>
         ) : null}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

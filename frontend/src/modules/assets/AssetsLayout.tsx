@@ -1,7 +1,6 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { Activity, ArrowLeftRight, BarChart3, Box, List, Plus } from 'lucide-react'
 import { useAuth } from '@/features/auth/auth-context'
-import { ROLE_LABELS } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
 const ASSET_TABS = [
@@ -12,31 +11,14 @@ const ASSET_TABS = [
   { to: '/assets/operations', label: 'Asset Operations', icon: ArrowLeftRight },
 ]
 
-const EDIT_ROLES = new Set([
-  'admin',
-  'system_it_admin',
-  'site_champion',
-  'maintenance_engineer',
-  'superadmin',
-  'manager',
-])
-
-const APPROVE_ROLES = new Set([
-  'admin',
-  'system_it_admin',
-  'site_champion',
-  'maintenance_engineer',
-  'engineering_manager',
-  'manager',
-  'superadmin',
-])
+import { canApproveAssetOpsRole, canEditAssetsRole, getRoleDisplayLabel } from '@/lib/roles'
 
 export function canEditAssets(role?: string | null): boolean {
-  return Boolean(role && EDIT_ROLES.has(role))
+  return canEditAssetsRole(role)
 }
 
 export function canApproveAssetOps(role?: string | null): boolean {
-  return Boolean(role && APPROVE_ROLES.has(role))
+  return canApproveAssetOpsRole(role)
 }
 
 export function AssetsLayout() {
@@ -68,7 +50,7 @@ export function AssetsLayout() {
               : 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300',
           )}
         >
-          {profile ? ROLE_LABELS[profile.role] : 'Guest'} · {editable ? 'Edit Access' : 'View Only'}
+          {profile ? getRoleDisplayLabel(profile.role) : 'Guest'} · {editable ? 'Edit Access' : 'View Only'}
         </span>
       </div>
 

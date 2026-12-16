@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { Activity, BarChart3, ListTree, MapPin, Plus } from 'lucide-react'
 import { useAuth } from '@/features/auth/auth-context'
-import { ROLE_LABELS } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { LocationFormModal } from './LocationFormModal'
 
@@ -12,18 +11,10 @@ const LOCATION_TABS = [
   { to: '/locations/list', label: 'Location List & Hierarchy', icon: ListTree },
 ]
 
-const EDIT_ALLOWED_ROLES = new Set<string>([
-  'admin',
-  'system_it_admin',
-  'site_champion',
-  'maintenance_engineer',
-  'superadmin',
-  'manager',
-])
+import { canEditLocationsRole, getRoleDisplayLabel } from '@/lib/roles'
 
 export function canEditLocations(role?: string | null): boolean {
-  if (!role) return false
-  return EDIT_ALLOWED_ROLES.has(role)
+  return canEditLocationsRole(role)
 }
 
 export function LocationsLayout() {
@@ -57,7 +48,7 @@ export function LocationsLayout() {
                 : 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300',
             )}
           >
-            {profile ? ROLE_LABELS[profile.role] : 'Guest'} · {editable ? 'Edit Access' : 'View Only'}
+            {profile ? getRoleDisplayLabel(profile.role) : 'Guest'} · {editable ? 'Edit Access' : 'View Only'}
           </span>
         </div>
       </div>
