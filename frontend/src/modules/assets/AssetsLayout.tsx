@@ -1,15 +1,8 @@
-import { NavLink, Outlet } from 'react-router-dom'
-import { Activity, ArrowLeftRight, BarChart3, Box, List, Plus } from 'lucide-react'
-import { useAuth } from '@/features/auth/auth-context'
+import { Outlet } from 'react-router-dom'
+import { Box } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useAuth } from '@/features/auth/auth-context'
 
-const ASSET_TABS = [
-  { to: '/assets/overview', label: 'Overview', icon: BarChart3 },
-  { to: '/assets/live-status', label: 'Live Status', icon: Activity },
-  { to: '/assets/list', label: 'Asset List', icon: List },
-  { to: '/assets/add', label: 'Add Asset', icon: Plus },
-  { to: '/assets/operations', label: 'Asset Operations', icon: ArrowLeftRight },
-]
 
 import { canApproveAssetOpsRole, canEditAssetsRole, getRoleDisplayLabel } from '@/lib/roles'
 
@@ -53,30 +46,6 @@ export function AssetsLayout() {
           {profile ? getRoleDisplayLabel(profile.role) : 'Guest'} · {editable ? 'Edit Access' : 'View Only'}
         </span>
       </div>
-
-      <nav className="flex flex-wrap items-center gap-1.5 border-b border-line pb-2">
-        {ASSET_TABS.map((tab) => {
-          if (tab.to === '/assets/add' && !editable) return null
-          const Icon = tab.icon
-          return (
-            <NavLink
-              key={tab.to}
-              to={tab.to}
-              className={({ isActive }) =>
-                cn(
-                  'inline-flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-[12.5px] font-semibold transition-colors',
-                  isActive
-                    ? 'bg-brand text-white shadow-sm'
-                    : 'text-muted hover:bg-surface-3 hover:text-ink',
-                )
-              }
-            >
-              <Icon className="size-3.5" />
-              {tab.label}
-            </NavLink>
-          )
-        })}
-      </nav>
 
       <Outlet />
     </div>

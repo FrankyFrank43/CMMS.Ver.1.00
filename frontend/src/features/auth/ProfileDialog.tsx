@@ -8,6 +8,7 @@ import { findMyStaffRecord } from './profile-link'
 import { useWorkspace } from '@/modules/shared/workspace-context'
 import { departmentOptions } from '@/modules/shared/workspace-data'
 import { Field, Modal } from '@/modules/shared/kit'
+import { SearchableSelect } from '@/modules/work-request/SearchableSelect'
 
 export function ProfileDialog({ onClose }: { onClose: () => void }) {
   const { profile, updateProfile } = useAuth()
@@ -175,18 +176,13 @@ export function ProfileDialog({ onClose }: { onClose: () => void }) {
 
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <Field label="Department" htmlFor="profile-department">
-          <select
-            id="profile-department"
+          <SearchableSelect
             value={department}
-            onChange={(event) => setDepartment(event.target.value)}
-            className="input"
-          >
-            {departmentOptions.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </select>
+            onChange={setDepartment}
+            options={departmentOptions.map((option) => ({ value: option, label: option }))}
+            placeholder="Select department…"
+            searchPlaceholder="Search department…"
+          />
         </Field>
         <Field label="Position" htmlFor="profile-position">
           <input

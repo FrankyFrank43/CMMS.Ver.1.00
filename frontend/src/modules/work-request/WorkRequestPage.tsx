@@ -19,7 +19,7 @@ import { useAuth } from '@/features/auth/auth-context'
 import { getRoleDisplayLabel, isSuperuserRole, normalizeRoleKey } from '@/lib/roles'
 import { cn } from '@/lib/utils'
 import { Pill, type PillTone } from '@/components/ui'
-import { Modal } from '@/modules/shared/kit'
+import { Drawer, Modal } from '@/modules/shared/kit'
 import { useWorkspace } from '@/modules/shared/workspace-context'
 import { useLocationStore } from '@/store/locationStore'
 import { useAssetStore } from '@/store/assetStore'
@@ -36,6 +36,14 @@ import {
   saveWorkRequests,
   updateWorkRequestInSupabase,
 } from './workRequestStore'
+import {
+  calculateSlaDueAt,
+  createWorkOrderInSupabase,
+  loadWorkOrdersLocal,
+  makeWoAuditEntry,
+  saveWorkOrdersLocal,
+} from '@/modules/work-order/workOrderStore'
+import type { WorkOrder } from '@/modules/work-order/types'
 
 function Button({
   variant = 'secondary',
@@ -430,7 +438,56 @@ export function WorkRequestPage() {
         audit,
         profile?.id ?? null,
       ).then(({ error }) => {
-        if (error) toast.error(`Supabase update failed: ${error}`)
+        if (error) toast.error(`Supabase WR update failed: ${error}`)
+      })
+    }
+
+    const nowIso = new Date().toISOString()
+    const newWo: WorkOrder = {
+      id: `wo-${Date.now()}`,
+      woNumber,
+      workRequestId: wr.wrNumber,
+      originType: 'WR Conversion',
+      siteCode: wr.siteCode,
+      locationId: wr.locationId,
+      locationPath: wr.locationPath,
+      assetId: wr.assetId,
+      assetLabel: wr.assetLabel,
+      priority: wr.priority,
+      dueAt: calculateSlaDueAt(wr.priority, nowIso),
+      assignedTo: null,
+      assignedTeam: null,
+      status: 'Open',
+      findings: wr.problemDescription,
+      correctiveAction: '',
+      faultCode: '',
+      causeCode: '',
+      actionCode: '',
+      delayCode: '',
+      eventStartAt: null,
+      eventEndAt: null,
+      laborHours: 0,
+      downtimeHours: 0,
+      partsConsumed: [],
+      attachments: wr.attachments,
+      completedBy: null,
+      completedSignature: null,
+      verifiedBy: null,
+      closedSignature: null,
+      closedAt: null,
+      reopenReason: null,
+      cancellationReason: null,
+      acknowledgedBy: null,
+      acknowledgedAt: null,
+      createdAt: nowIso,
+      auditTrail: [
+        makeWoAuditEntry(actorName, 'WO Created from WR', '—', `WR Conversion (${wr.wrNumber})`),
+      ],
+    }
+    saveWorkOrdersLocal([newWo, ...loadWorkOrdersLocal()])
+    if (!demo) {
+      void createWorkOrderInSupabase(newWo, profile?.id ?? null).then(({ error }) => {
+        if (error) toast.error(`Supabase WO insert failed: ${error}`)
       })
     }
     toast.success(`${wr.wrNumber} approved and converted to ${woNumber}.`)
@@ -863,14 +920,13 @@ export function WorkRequestPage() {
         </table>
       </div>
 
-      {/* Raise Work Request Modal */}
+      {/* Raise Work Request Right-Side Drawer */}
       {createOpen ? (
-        <Modal
+        <Drawer
+          side="right"
           title="Raise Work Request"
           sub={`Auto-generated WR#: ${generateWrNumber(workRequests, siteCode, eventDate || new Date().toISOString())}`}
-          icon={<Plus className="size-4" />}
           onClose={() => setCreateOpen(false)}
-          wide
           footer={
             <>
               <Button variant="secondary" size="sm" className="h-9" onClick={() => setCreateOpen(false)}>
@@ -893,7 +949,7 @@ export function WorkRequestPage() {
               </div>
             ) : null}
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="space-y-3">
               <div>
                 <label className="mb-1 block text-[11.5px] font-semibold text-ink">Requester</label>
                 <input
@@ -986,7 +1042,7 @@ export function WorkRequestPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="space-y-3">
               <div>
                 <label className="mb-1 block text-[11.5px] font-semibold text-ink">
                   Work Type <span className="text-red-500">*</span>
@@ -1074,7 +1130,7 @@ export function WorkRequestPage() {
               ) : null}
             </div>
           </form>
-        </Modal>
+        </Drawer>
       ) : null}
 
       {/* Hierarchy Picker Modal */}
@@ -1092,14 +1148,13 @@ export function WorkRequestPage() {
         />
       ) : null}
 
-      {/* WR Detail & Audit Trail Modal */}
+      {/* WR Detail & Audit Trail Right-Side Drawer */}
       {selectedWr ? (
-        <Modal
+        <Drawer
+          side="right"
           title={selectedWr.wrNumber}
           sub={`${selectedWr.workType} · ${selectedWr.workGroup} · ${selectedWr.priority}`}
-          icon={<ClipboardList className="size-4" />}
           onClose={() => setSelectedWrId(null)}
-          wide
         >
           <div className="space-y-4">
             <div className="flex items-center gap-2 border-b border-line pb-2">
@@ -1220,7 +1275,7 @@ export function WorkRequestPage() {
               </div>
             )}
           </div>
-        </Modal>
+        </Drawer>
       ) : null}
 
       {/* Reject Modal */}

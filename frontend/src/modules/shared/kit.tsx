@@ -32,7 +32,7 @@ export function Modal({
   }, [onClose])
 
   return createPortal(
-    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[85] flex items-center justify-center p-4">
       <button
         type="button"
         aria-label="Close dialog"
@@ -84,11 +84,15 @@ export function Drawer({
   sub,
   onClose,
   children,
+  footer,
+  side = 'right',
 }: {
   title: string
   sub?: string
   onClose: () => void
   children: ReactNode
+  footer?: ReactNode
+  side?: 'left' | 'right'
 }) {
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -98,7 +102,7 @@ export function Drawer({
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[75]">
       <button
         type="button"
@@ -110,7 +114,10 @@ export function Drawer({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="animate-pop absolute inset-y-0 right-0 flex w-full max-w-[460px] flex-col border-l border-line bg-surface shadow-[var(--shadow-lg)]"
+        className={cn(
+          'animate-pop absolute inset-y-0 flex w-full flex-col border-line bg-surface shadow-[var(--shadow-lg)] transition-transform duration-200 ease-out',
+          side === 'left' ? 'left-0 max-w-[640px] border-r' : 'right-0 max-w-[680px] border-l',
+        )}
       >
         <div className="flex items-start gap-3 border-b border-line px-5 py-4">
           <div className="min-w-0">
@@ -127,8 +134,14 @@ export function Drawer({
           </button>
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        {footer ? (
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-line px-5 py-3">
+            {footer}
+          </div>
+        ) : null}
       </aside>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

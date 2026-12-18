@@ -1,4 +1,5 @@
-import { NavLink } from 'react-router-dom'
+import { useState } from 'react'
+import { NavLink, useLocation } from 'react-router-dom'
 import { ChevronDown, Factory, HelpCircle, ShieldCheck, X } from 'lucide-react'
 import { MODULES, NAV_GROUPS } from '@/lib/nav'
 import { useAuth } from '@/features/auth/auth-context'
@@ -22,6 +23,8 @@ export function Sidebar({
   onOpenHelp: () => void
 }) {
   const { profile } = useAuth()
+  const { pathname } = useLocation()
+  const [openMenus, setOpenMenus] = useState<Record<string, boolean>>({})
   const { activeSite } = useSites()
   const { logo } = useBranding()
   const { state: workspace } = useWorkspace()
@@ -123,6 +126,66 @@ export function Sidebar({
                 <div className="space-y-0.5">
                   {items.map((item) => {
                     const Icon = item.icon
+                    const hasChildren = Boolean(item.children && item.children.length > 0)
+                    const isParentActive = pathname === item.path || pathname.startsWith(`${item.path}/`)
+                    const isExpanded = hasChildren && !collapsed && (openMenus[item.id] ?? isParentActive)
+
+                    if (hasChildren && !collapsed) {
+                      return (
+                        <div key={item.id} className="space-y-0.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setOpenMenus((prev) => ({
+                                ...prev,
+                                [item.id]: !(prev[item.id] ?? isParentActive),
+                              }))
+                            }
+                            className={cn(
+                              'relative flex h-[37px] w-full items-center gap-2.5 rounded-[9px] px-2.5 text-left text-[12.5px] font-medium text-[#b4a7ab] transition-colors hover:bg-white/[0.055] hover:text-[#f7f1f2]',
+                              isParentActive && 'font-semibold text-white',
+                            )}
+                          >
+                            {isParentActive ? (
+                              <span
+                                className="absolute -left-3 bottom-2 top-2 w-[3px] rounded-r bg-gradient-to-b from-[var(--brand-on-dark)] to-[var(--brand)] shadow-[0_0_12px_var(--brand-glow)]"
+                                aria-hidden
+                              />
+                            ) : null}
+                            <Icon className={cn('size-[16px] shrink-0', isParentActive && 'text-[var(--brand-on-dark)]')} />
+                            <span className="flex-1 truncate">{item.label}</span>
+                            <ChevronDown
+                              className={cn(
+                                'size-3.5 shrink-0 text-[#8c7d82] transition-transform',
+                                isExpanded && 'rotate-180 text-white',
+                              )}
+                            />
+                          </button>
+                          {isExpanded ? (
+                            <div className="ml-4 space-y-0.5 border-l border-white/[0.08] pl-2.5">
+                              {item.children!.map((sub) => (
+                                <NavLink
+                                  key={sub.id}
+                                  to={sub.path}
+                                  onClick={onClose}
+                                  className={({ isActive }) =>
+                                    cn(
+                                      'flex h-[32px] items-center rounded-[7px] px-2.5 text-[12px] transition-colors',
+                                      isActive
+                                        ? 'bg-white/[0.09] font-semibold text-white'
+                                        : 'text-[#a79a9e] hover:bg-white/[0.045] hover:text-[#f3ecee]',
+                                    )
+                                  }
+                                >
+                                  <span className="truncate">{sub.label}</span>
+                                </NavLink>
+                              ))}
+                            </div>
+                          ) : null}
+                        </div>
+                      )
+                    }
+
                     return (
                       <NavLink
                         key={item.id}

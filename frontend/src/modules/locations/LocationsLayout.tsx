@@ -1,15 +1,10 @@
 import { useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
-import { Activity, BarChart3, ListTree, MapPin, Plus } from 'lucide-react'
-import { useAuth } from '@/features/auth/auth-context'
+import { Outlet } from 'react-router-dom'
+import { MapPin } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useAuth } from '@/features/auth/auth-context'
 import { LocationFormModal } from './LocationFormModal'
 
-const LOCATION_TABS = [
-  { to: '/locations/overview', label: 'Overview', icon: BarChart3 },
-  { to: '/locations/live-status', label: 'Live Status', icon: Activity },
-  { to: '/locations/list', label: 'Location List & Hierarchy', icon: ListTree },
-]
 
 import { canEditLocationsRole, getRoleDisplayLabel } from '@/lib/roles'
 
@@ -52,40 +47,6 @@ export function LocationsLayout() {
           </span>
         </div>
       </div>
-
-      <nav className="flex flex-wrap items-center gap-1.5 border-b border-line pb-2">
-        {LOCATION_TABS.map((tab) => {
-          const Icon = tab.icon
-          return (
-            <NavLink
-              key={tab.to}
-              to={tab.to}
-              className={({ isActive }) =>
-                cn(
-                  'inline-flex items-center gap-1.5 rounded-[10px] px-3 py-1.5 text-[12.5px] font-semibold transition-colors',
-                  isActive
-                    ? 'bg-brand text-white shadow-sm'
-                    : 'text-muted hover:bg-surface-3 hover:text-ink',
-                )
-              }
-            >
-              <Icon className="size-3.5" />
-              {tab.label}
-            </NavLink>
-          )
-        })}
-
-        {editable ? (
-          <button
-            type="button"
-            onClick={() => setAddOpen(true)}
-            className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-[9px] bg-brand px-3 text-[12px] font-semibold text-white shadow-sm hover:opacity-95"
-          >
-            <Plus className="size-3.5" />
-            Add Location
-          </button>
-        ) : null}
-      </nav>
 
       <Outlet />
 

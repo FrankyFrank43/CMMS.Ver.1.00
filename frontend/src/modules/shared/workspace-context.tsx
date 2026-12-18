@@ -7,6 +7,8 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { supabase } from '@/lib/supabase'
+import { useAuth } from '@/features/auth/auth-context'
 import {
   CONFIG_KEY,
   DEMO_USER,
@@ -14,6 +16,8 @@ import {
   makeSeed,
   type AuditLogEntry,
   type ChangeEntry,
+  type RoleKey,
+  type Staff,
   type WorkspaceState,
 } from './workspace-data'
 
@@ -102,7 +106,58 @@ export function newId(prefix: string) {
 }
 
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
+  const { demo, status } = useAuth()
   const [state, setState] = useState<WorkspaceState>(hydrate)
+
+  useEffect(() => {
+    if (demo || status !== 'authenticated' || !supabase) return
+    let active = true
+    void supabase
+      .from('profiles')
+      .select('id, email, full_name, phone, role, is_active, auth_provider, ad_upn, must_change_password, avatar_url')
+      .order('created_at', { ascending: true })
+      .then(({ data, error }) => {
+        if (!active || error || !data) return
+        const mapped: Staff[] = data.map((row, idx) => {
+          const email = String(row.email ?? '').toLowerCase()
+          const isAdmin = row.role === 'admin' || email === 'admin@kossan.com'
+          const roleMap: Record<string, RoleKey> = {
+            admin: 'it-admin',
+            manager: 'manager',
+            planner: 'engineer',
+            supervisor: 'supervisor',
+            technician: 'technician',
+            requester: 'production',
+            viewer: 'champion',
+          }
+          return {
+            id: String(row.id),
+            userId: String(row.id),
+            employeeId: email === 'admin@kossan.com' ? 'ADMIN-001' : `KSS-${String(idx + 1).padStart(5, '0')}`,
+            name: String(row.full_name ?? row.email ?? 'User'),
+            email,
+            department: isAdmin ? 'IT & Systems' : 'Production',
+            position: isAdmin ? 'System IT Admin (Superuser)' : 'Staff',
+            sites: isAdmin ? ['Site 1 — Klang', 'Site 2 — Ipoh'] : ['Site 1 — Klang'],
+            team: isAdmin ? 'Digitalization' : 'Operations',
+            role: roleMap[String(row.role ?? '')] ?? 'production',
+            status: row.is_active === false ? 'inactive' : 'active',
+            locked: false,
+            reportingTo: null,
+            lastLogin: '',
+            phone: String(row.phone ?? ''),
+            avatarUrl: typeof row.avatar_url === 'string' ? row.avatar_url : undefined,
+            authProvider: row.auth_provider === 'active_directory' ? 'active_directory' : 'local',
+            adUpn: typeof row.ad_upn === 'string' ? row.ad_upn : undefined,
+            mustChangePassword: Boolean(row.must_change_password),
+          }
+        })
+        setState((prev) => ({ ...prev, staff: mapped }))
+      })
+    return () => {
+      active = false
+    }
+  }, [demo, status])
 
   useEffect(() => {
     try {

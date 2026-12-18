@@ -4,13 +4,22 @@ import {
   ArrowLeft,
   Check,
   CircleCheck,
+  Eye,
+  EyeOff,
   FilePenLine,
+  KeyRound,
   Mail,
   Save,
   ShieldCheck,
   UserPlus,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { env } from '@/lib/env'
+import {
+  loadSecurityPolicy,
+  validatePasswordAgainstPolicy,
+  type AuthProviderMode,
+} from '@/modules/master-settings/securityPolicyStore'
 import { Card, CardBody, CardHeader, Pill } from '@/components/ui'
 import { cn } from '@/lib/utils'
 import { useWorkspace, newId } from '../shared/workspace-context'
@@ -37,7 +46,16 @@ export function AddStaffPage() {
   const [team, setTeam] = useState('')
   const [role, setRole] = useState<RoleKey>('technician')
   const [reportingTo, setReportingTo] = useState('')
+  const [authProvider, setAuthProvider] = useState<AuthProviderMode>('active_directory')
+  const [adUpn, setAdUpn] = useState('')
+  const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [mustChangePassword, setMustChangePassword] = useState(true)
   const [errors, setErrors] = useState<string[]>([])
+
+  const securityPolicy = loadSecurityPolicy()
+  const passwordErrors = authProvider === 'local' && password ? validatePasswordAgainstPolicy(password, securityPolicy.password) : []
 
   const normalizedId = employeeId.trim().toUpperCase()
   const idExists = useMemo(
@@ -61,6 +79,14 @@ export function AddStaffPage() {
       if (!position.trim()) list.push('Position is required.')
       if (sites.length === 0) list.push('Select at least one site.')
       if (!team.trim()) list.push('Team is required.')
+      if (authProvider === 'local') {
+        if (!password) list.push('Password is required for Local Directory accounts.')
+        else {
+          const pwErrs = validatePasswordAgainstPolicy(password, securityPolicy.password)
+          list.push(...pwErrs)
+        }
+        if (password !== confirmPassword) list.push('Passwords do not match.')
+      }
     }
     setErrors(list)
     return list.length === 0
@@ -82,6 +108,24 @@ export function AddStaffPage() {
       reportingTo: reportingTo || null,
       lastLogin: '',
       phone: '',
+      authProvider,
+      adUpn: authProvider === 'active_directory' ? (adUpn.trim() || email.trim().toLowerCase()) : undefined,
+      mustChangePassword: authProvider === 'local' ? mustChangePassword : false,
+    }
+    if (submitted && authProvider === 'local') {
+      void fetch(`${env.apiUrl}/admin/users`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: record.email,
+          password,
+          full_name: record.name,
+          auth_provider: authProvider,
+          must_change_password: mustChangePassword,
+        }),
+      }).catch(() => {
+        // Local-first fallback when backend is offline
+      })
     }
     update(
       (draft) => {
@@ -247,6 +291,111 @@ export function AddStaffPage() {
                   ))}
                 </select>
               </Field>
+            </div>
+
+            {/* Dual Authentication Source */}
+            <div className="rounded-[10px] border border-line bg-surface-2 p-3.5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-[11.5px] font-bold text-ink">Authentication Source</p>
+                  <p className="text-[10.5px] text-muted">Choose Active Directory (SSO) or Local Directory credentials.</p>
+                </div>
+                <div className="inline-flex rounded-[8px] border border-line bg-surface p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setAuthProvider('active_directory')}
+                    className={`rounded-[6px] px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                      authProvider === 'active_directory' ? 'bg-brand text-white' : 'text-muted hover:text-ink'
+                    }`}
+                  >
+                    Active Directory (SSO)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAuthProvider('local')}
+                    className={`rounded-[6px] px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                      authProvider === 'local' ? 'bg-brand text-white' : 'text-muted hover:text-ink'
+                    }`}
+                  >
+                    Local Directory
+                  </button>
+                </div>
+              </div>
+
+              {authProvider === 'active_directory' ? (
+                <div className="space-y-2">
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-ink">AD / SSO Username (UPN)</label>
+                    <input
+                      value={adUpn}
+                      onChange={(e) => setAdUpn(e.target.value)}
+                      placeholder={email || 'user@kossan.com.my'}
+                      className="input"
+                    />
+                  </div>
+                  <p className="text-[10.5px] text-muted">
+                    Password fields are managed centrally via corporate Active Directory / SSO (UC-SY-01).
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-ink">Local Password</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPassword(securityPolicy.password.defaultPassword)
+                        setConfirmPassword(securityPolicy.password.defaultPassword)
+                      }}
+                      className="inline-flex items-center gap-1 rounded-md border border-line bg-surface px-2 py-1 text-[10.5px] font-semibold text-brand hover:bg-brand-soft"
+                    >
+                      <KeyRound className="size-3" />
+                      Generate Default Password
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <div className="relative">
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="Password"
+                        className="input pr-9"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((v) => !v)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-ink"
+                        aria-label="Toggle password visibility"
+                      >
+                        {showPassword ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+                      </button>
+                    </div>
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Confirm Password"
+                      className="input"
+                    />
+                  </div>
+                  {passwordErrors.length > 0 ? (
+                    <ul className="list-disc pl-4 text-[10.5px] text-red-600">
+                      {passwordErrors.map((err) => (
+                        <li key={err}>{err}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  <label className="flex items-center gap-2 text-[11px] text-ink">
+                    <input
+                      type="checkbox"
+                      checked={mustChangePassword}
+                      onChange={(e) => setMustChangePassword(e.target.checked)}
+                    />
+                    Force password change on next login
+                  </label>
+                </div>
+              )}
             </div>
           </CardBody>
         </Card>

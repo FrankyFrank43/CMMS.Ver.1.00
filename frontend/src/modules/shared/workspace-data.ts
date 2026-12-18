@@ -288,6 +288,9 @@ export interface Staff {
   phone: string
   userId?: string
   avatarUrl?: string
+  authProvider?: 'active_directory' | 'local'
+  adUpn?: string
+  mustChangePassword?: boolean
 }
 
 export interface SodRule {

@@ -16,6 +16,12 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 
+export interface SubModuleDef {
+  id: string
+  label: string
+  path: string
+}
+
 export interface ModuleDef {
   id: string
   label: string
@@ -25,6 +31,7 @@ export interface ModuleDef {
   description: string
   badge?: string
   badgeTone?: 'danger' | 'brand'
+  children?: SubModuleDef[]
   planned: { title: string; desc: string }[]
 }
 
@@ -66,9 +73,16 @@ export const MODULES: ModuleDef[] = [
   {
     id: 'preventive-maintenance',
     label: 'Preventive Maintenance',
-    path: '/preventive-maintenance',
+    path: '/pm',
     group: 'Maintenance',
     icon: Repeat,
+    children: [
+      { id: 'pm-overview', label: 'PM Overview', path: '/pm/overview' },
+      { id: 'pm-schedules', label: 'PM Schedule', path: '/pm/schedules' },
+      { id: 'pm-tasks', label: 'PM Task', path: '/pm/tasks' },
+      { id: 'pm-generate', label: 'PM Generation (Manual)', path: '/pm/generate' },
+      { id: 'pm-forecast', label: 'PM Forecast', path: '/pm/forecast' },
+    ],
     description: 'Plans, frequencies and checklists that keep assets ahead of failure.',
     planned: [
       { title: 'PM plans & triggers', desc: 'Time-based, meter-based and condition-based schedules.' },
@@ -114,6 +128,13 @@ export const MODULES: ModuleDef[] = [
     group: 'Assets & Inventory',
     icon: Box,
     description: 'The equipment register — identity, hierarchy, health and history.',
+    children: [
+      { id: 'assets-overview', label: 'Overview', path: '/assets/overview' },
+      { id: 'assets-live-status', label: 'Live Status', path: '/assets/live-status' },
+      { id: 'assets-list', label: 'Asset List', path: '/assets/list' },
+      { id: 'assets-add', label: 'Add Asset', path: '/assets/add' },
+      { id: 'assets-operations', label: 'Asset Operations', path: '/assets/operations' },
+    ],
     planned: [
       { title: 'Asset registry', desc: 'Tag, category, criticality, location and warranty details.' },
       { title: 'Asset hierarchy', desc: 'Site → area → line → machine → component relationships.' },
@@ -128,6 +149,11 @@ export const MODULES: ModuleDef[] = [
     group: 'Assets & Inventory',
     icon: MapPin,
     description: 'Structure the plant into areas, rooms and functional locations.',
+    children: [
+      { id: 'locations-overview', label: 'Overview', path: '/locations/overview' },
+      { id: 'locations-live-status', label: 'Live Status', path: '/locations/live-status' },
+      { id: 'locations-list', label: 'Location List', path: '/locations/list' },
+    ],
     planned: [
       { title: 'Location tree', desc: 'Multi-plant hierarchy down to line and equipment position.' },
       { title: 'Area ownership', desc: 'Assign supervisors, crews and default cost centres.' },
@@ -214,6 +240,20 @@ export const MODULES: ModuleDef[] = [
     group: 'System',
     icon: Database,
     description: 'Controlled lists, automation, escalation, signatures, audit rules and identity policy.',
+    children: [
+      { id: 'ms-master-data', label: 'Master Data', path: '/master-settings/master-data' },
+      { id: 'ms-general', label: 'General', path: '/master-settings/general' },
+      { id: 'ms-rules', label: 'Rules & Automation', path: '/master-settings/rules' },
+      { id: 'ms-notifications', label: 'Notifications', path: '/master-settings/notifications' },
+      { id: 'ms-reauth', label: 'Re-auth', path: '/master-settings/reauth' },
+      { id: 'ms-audit-config', label: 'Audit Config', path: '/master-settings/audit-config' },
+      { id: 'ms-document-no', label: 'Document No.', path: '/master-settings/document-no' },
+      { id: 'ms-password-policy', label: 'Security & Password Policy', path: '/master-settings/password-policy' },
+      { id: 'ms-assets', label: 'Asset', path: '/master/assets' },
+      { id: 'ms-locations', label: 'Location / Area', path: '/master/locations' },
+      { id: 'ms-work-mgmt', label: 'Work Request / Work Order', path: '/master/work-management' },
+      { id: 'ms-pm', label: 'Preventive Maintenance', path: '/master/pm' },
+    ],
     planned: [
       { title: 'Master data', desc: 'Core lists, problem descriptions, area templates, fault codes and asset mapping.' },
       { title: 'Automation & escalation', desc: 'Rules, responsibility groups and notification routing.' },
@@ -228,6 +268,13 @@ export const MODULES: ModuleDef[] = [
     group: 'System',
     icon: Users,
     description: 'Staff accounts, hierarchy, roles, permissions and segregation-of-duties controls.',
+    children: [
+      { id: 'admin-overview', label: 'Overview', path: '/administration/overview' },
+      { id: 'admin-staff-records', label: 'Staff Records', path: '/administration/staff' },
+      { id: 'admin-add-staff', label: 'Add Staff', path: '/administration/staff/new' },
+      { id: 'admin-staff-hierarchy', label: 'Staff Hierarchy', path: '/administration/hierarchy' },
+      { id: 'admin-user-access', label: 'User Access', path: '/administration/user-access' },
+    ],
     planned: [
       { title: 'Staff records', desc: 'Search, edit authorised fields, deactivate or reactivate accounts.' },
       { title: 'Hierarchy', desc: 'Department, manager, supervisor and team reporting structure.' },

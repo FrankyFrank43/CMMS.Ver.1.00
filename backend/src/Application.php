@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App;
 
+use App\Controllers\AuthAdminController;
 use App\Controllers\HealthController;
 use App\Controllers\MeController;
 use App\Middleware\CorsMiddleware;
@@ -42,6 +43,9 @@ final class Application
         $app->group('/api', function (RouteCollectorProxy $group) use ($config, $supabase) {
             $group->get('/health', new HealthController($config));
             $group->get('/me', new MeController($config, $supabase));
+            $authAdmin = new AuthAdminController($config);
+            $group->post('/admin/users', [$authAdmin, 'createUser']);
+            $group->post('/admin/users/{id}/reset-password', [$authAdmin, 'resetPassword']);
         });
 
         $app->options('/{routes:.+}', function ($request, $response) {
